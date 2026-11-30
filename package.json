@@ -85,15 +85,15 @@
     }
   },
   "devDependencies": {
-    "@fast-check/vitest": "^0.5.0",
-    "@napi-rs/canvas": "1.0.10",
+    "@fast-check/vitest": "^0.6.0",
+    "@napi-rs/canvas": "1.2.1",
     "@size-limit/file": "^14.3.0",
-    "@types/node": "^22.20.5",
-    "@vitest/coverage-v8": "^5.1.0",
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
-    "playwright-core": "^1.65.0",
-    "puppeteer": "^25.17.0",
+    "playwright-core": "^1.65.1",
+    "puppeteer": "^25.19.0",
     "size-limit": "^14.3.0",
     "typescript": "^5.4.0",
     "vitest": "^5.1.0"
