@@ -451,6 +451,28 @@ async function main() {
     } else {
       record('HEIC with no decoder + forcePath fails loudly', 'FAIL', JSON.stringify(noDecoderForced).slice(0, 200));
     }
+
+    // v1.6.0 — backgroundColor on JPEG + colorSpace reporting
+    const v16 = await page.evaluate(
+      (timeoutMs) =>
+        Promise.race([
+          window.__icSmoke.v16Probe(),
+          new Promise((resolve) => setTimeout(() => resolve({ hung: true }), timeoutMs)),
+        ]),
+      CASE_TIMEOUT_MS,
+    );
+    if (v16.hung) {
+      record('v1.6.0 backgroundColor + colorSpace', 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);
+    } else if (v16.ok) {
+      const rgb = (v16.cornerPixel || []).slice(0, 3).join(',');
+      record(
+        'v1.6.0 backgroundColor fills JPEG + colorSpace reported',
+        'PASS',
+        `corner rgb(${rgb}) · display-p3 request reported as ${v16.p3Reported}`,
+      );
+    } else {
+      record('v1.6.0 backgroundColor + colorSpace', 'FAIL', JSON.stringify(v16).slice(0, 200));
+    }
   } finally {
     await browser.close();
     server.close();

@@ -197,3 +197,26 @@ output, no code change):
 CI guards this with the `angular-cli-build` job: it builds
 `examples/angular-cli` and drives the production build in Chromium, failing if
 the app lands on `canvas-main` or the worker 404s.
+
+## v1.6.0 — Display P3, `backgroundColor`, `using`, animated images
+
+- **`colorSpace: 'display-p3'`** is opt-in and realm-aware: the library probes the
+  canvas 2D context with `getContextAttributes().colorSpace` (a browser that does not
+  support the member silently returns an sRGB context instead of throwing). When the
+  probe fails, the pipeline stays on `'srgb'` and reports `colorSpace: 'srgb'` on the
+  result. There is **no ICC conversion**: `createImageBitmap(..., { colorSpaceConversion: 'none' })`
+  assumes the source colors are already in the requested space.
+- **`backgroundColor`** applies to opaque output formats only (`image/jpeg`), is
+  validated before any work (`CompressionError('INVALID_OPTIONS')`) and is re-applied
+  on every JPEG encode in the `maxSizeMB` ladder.
+- **`using` / symbol dispose** requires the consumer to compile with TypeScript 5.2+
+  and `lib: [..., "ESNext.Disposable"]`; TS < 5.2 consumers get a no-op fallback type
+  and keep compiling. At runtime older engines without the well-known dispose symbol
+  need a polyfill for `using` itself.
+- **Animated images** (`animatedHandling`): detectors cover animated GIF87a/89a, WebP
+  (`VP8X` animation flag or `ANIM` chunk) and APNG (`acTL` `num_frames > 1` before
+  `IDAT`). Animated AVIF sequences are **not** detected. Detection reads at most the
+  first 64 KB, expanding to a 2 MB cap only when the prefix is inconclusive (an
+  animation chunk beyond 2 MB is reported as static). `toPictureSet()` rejects
+  `animatedHandling: 'passthrough'` with `INVALID_OPTIONS` (its `PictureSource.type`
+  is an `OutputFormat`).

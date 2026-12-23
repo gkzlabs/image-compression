@@ -139,3 +139,176 @@ export function readImageDimensions(bytes: Uint8Array): ImageDimensions | null {
 
   return null;
 }
+
+// ============================================================================
+// v1.6.0 — Animated image detection (GIF87a/89a, animated WebP, APNG)
+// ============================================================================
+
+/** Fast-path prefix size: matches the `maxPixels` guard's 64 KB header read. */
+const ANIM_HEAD_BYTES = 65_536;
+/** Hard scan cap for every container (memory-DoS guard on crafted files). */
+const MAX_ANIM_SCAN_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Detect an animated image from a byte buffer, without decoding pixels.
+ *
+ * Supported: Animated GIF87a/89a, animated WebP (`VP8X` animation flag or
+ * `ANIM` chunk), APNG (`acTL` with `num_frames > 1` before `IDAT`).
+ * NOT detected: Animated AVIF sequences (documented limitation).
+ *
+ * @param b Bytes to inspect
+ * @param complete `true` (default) when `b` is the whole file → always returns
+ *   a boolean. `false` when `b` is a prefix slice → returns `null` when the
+ *   data so far is inconclusive (the caller should read a bigger slice).
+ */
+export function isAnimatedImageBytes(b: Uint8Array, complete = true): boolean | null {
+  if (isGifSignature(b)) return isAnimatedGif(b, complete);
+  if (isWebpSignature(b)) return isAnimatedWebp(b, complete);
+  if (isPngSignature(b)) return isAnimatedPng(b, complete);
+  // Unknown signature: with ≥ 12 bytes every supported signature would have
+  // matched, so the file is conclusively not one of the animated containers.
+  return !complete && b.length < 12 ? null : false;
+}
+
+/**
+ * Detect an animated image File/Blob without decoding pixels.
+ *
+ * Reads at most the first 64 KB (`preReadHead` can be reused from the
+ * `maxPixels` guard) and expands the read up to 2 MB only when the prefix is
+ * inconclusive. Files whose animation metadata lies beyond the 2 MB cap are
+ * reported as static (documented limitation).
+ */
+export async function isAnimatedImage(
+  file: Blob,
+  preReadHead?: Uint8Array,
+): Promise<boolean> {
+  const expectedHead = Math.min(ANIM_HEAD_BYTES, file.size);
+  const head =
+    preReadHead && preReadHead.length >= expectedHead
+      ? preReadHead
+      : new Uint8Array(await file.slice(0, expectedHead).arrayBuffer());
+
+  const firstComplete = head.length >= file.size;
+  const firstPass = isAnimatedImageBytes(head, firstComplete);
+  if (firstPass !== null) return firstPass;
+
+  const cap = Math.min(file.size, MAX_ANIM_SCAN_BYTES);
+  const extended = new Uint8Array(await file.slice(0, cap).arrayBuffer());
+  return isAnimatedImageBytes(extended, cap >= file.size) === true;
+}
+
+function isGifSignature(b: Uint8Array): boolean {
+  return (
+    b.length >= 6 &&
+    b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 &&
+    b[3] === 0x38 && (b[4] === 0x37 || b[4] === 0x39) && b[5] === 0x61
+  );
+}
+
+function isAnimatedGif(b: Uint8Array, complete: boolean): boolean | null {
+  if (b.length < 13) return complete ? false : null;
+  let i = 13;
+  if (b[10] & 0x80) i += 3 * (1 << ((b[10] & 0x07) + 1));
+
+  let frames = 0;
+  while (i < b.length) {
+    const block = b[i++];
+    if (block === 0x3b) return false; // Trailer — no second frame
+    if (block === 0x2c) {
+      if (++frames >= 2) return true;
+      if (i + 9 > b.length) return complete ? false : null;
+      const packed = b[i + 8];
+      i += 9;
+      if (packed & 0x80) i += 3 * (1 << ((packed & 0x07) + 1));
+      if (i >= b.length) return complete ? false : null;
+      i++; // LZW minimum code size
+      const next = skipGifSubBlocks(b, i);
+      if (next === null) return complete ? false : null;
+      i = next;
+    } else if (block === 0x21) {
+      if (i >= b.length) return complete ? false : null;
+      i++; // extension label
+      const next = skipGifSubBlocks(b, i);
+      if (next === null) return complete ? false : null;
+      i = next;
+    } else {
+      return false; // malformed block
+    }
+  }
+  return complete ? false : null;
+}
+
+/** Returns the index after the 0x00 terminator, or null when truncated/invalid. */
+function skipGifSubBlocks(b: Uint8Array, i: number): number | null {
+  while (i < b.length) {
+    const size = b[i++];
+    if (size === 0) return i;
+    if (i + size > b.length) return null;
+    i += size;
+  }
+  return null;
+}
+
+function isWebpSignature(b: Uint8Array): boolean {
+  return (
+    b.length >= 12 &&
+    b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+    b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50
+  );
+}
+
+function isAnimatedWebp(b: Uint8Array, complete: boolean): boolean | null {
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let i = 12;
+
+  while (i + 8 <= b.length) {
+    const chunkId = String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
+    const chunkSize = view.getUint32(i + 4, true);
+
+    // VP8X flags byte: bit 1 (0x02) = animation. Still keep scanning when the
+    // flag is clear in case a (non-conforming) encoder wrote an ANIM chunk.
+    if (chunkId === 'VP8X' && i + 9 <= b.length && (b[i + 8] & 0x02) !== 0) {
+      return true;
+    }
+    if (chunkId === 'ANIM') return true;
+
+    const next = i + 8 + chunkSize + (chunkSize & 1);
+    if (next <= i) return false; // malformed size — cannot walk further
+    if (next > b.length) return complete ? false : null;
+    i = next;
+  }
+  return complete ? false : null;
+}
+
+function isPngSignature(b: Uint8Array): boolean {
+  return (
+    b.length >= 8 &&
+    b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47
+  );
+}
+
+function isAnimatedPng(b: Uint8Array, complete: boolean): boolean | null {
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let i = 8;
+
+  while (i + 8 <= b.length) {
+    const len = view.getUint32(i, false);
+    if (len > 0x7fffffff) return false;
+
+    const type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
+    if (type === 'acTL') {
+      // acTL payload: num_frames (u32) + num_plays (u32) — must be 8 bytes and
+      // must appear before the first IDAT to be a valid APNG.
+      if (len !== 8) return false;
+      if (i + 12 > b.length) return complete ? false : null;
+      return view.getUint32(i + 8, false) > 1;
+    }
+    if (type === 'IDAT') return false;
+
+    const next = i + 12 + len;
+    if (next <= i) return false;
+    if (next > b.length) return complete ? false : null;
+    i = next;
+  }
+  return complete ? false : null;
+}

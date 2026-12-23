@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-23
+
+> **Additive Minor Release** — Fully backward compatible with `v1.5.x` APIs, defaults, and TypeScript `< 5.2` consumers. (Exhaustive switches on `CompressionErrorCode` should handle the new `'ANIMATED_IMAGE'` code; mock literals typed `PictureSet` must add `revoked: boolean`.)
+
+### Added
+- **Per-file batch error reporting (`compressAllSettled()`)** — Preserves input order, matches `compressAll()` concurrency semantics (default 2, `0`/negative = unlimited), forwards `onProgress(progress, index)`, and returns `{ ok, index, input, result, degraded } | { ok: false, index, input, error }`. `degraded: true` when `result.path === 'server-fallback'`.
+- **Stateless helpers (`compressImage()`, `compressImagesSettled()`, `disposeSharedCompression()`)** — Lazy shared `ImageCompression` singleton leveraging the built-in 30s idle worker timeout.
+- **Explicit Resource Management (`using` / symbol dispose)** — `ImageCompression` and `PictureSet` expose a dispose method through a conditional `MaybeDisposable` type and a runtime fallback symbol: TS 5.2+ consumers with `ESNext.Disposable` get `using` support, TS `< 5.2` consumers compile unchanged.
+- **Display P3 & alpha background (`colorSpace`, `backgroundColor`, `CompressionResult.colorSpace`, `detectCapabilities().displayP3?`)** — End-to-end Worker, main-thread, sharpen-composite and stage-2 transform wiring: capability-checked p3 decode (`createImageBitmap(..., { colorSpaceConversion: 'none' })` only when the realm really reports display-p3), `backgroundColor` validated up-front (`INVALID_OPTIONS`) and re-applied on every JPEG encode in the `maxSizeMB` ladder. **Limitation:** no ICC conversion — source colors are assumed to already be in the requested space.
+- **Animated image guard (`isAnimatedImage()`, `isAnimatedImageBytes()`, `animatedHandling`, `'ANIMATED_IMAGE'`)** — Zero-dependency header/chunk detector for animated GIF87a/89a, WebP (`VP8X`/`ANIM`) and APNG (`acTL` `num_frames > 1`) with a 2 MB scan cap and `'first-frame'` (default, zero overhead) / `'passthrough'` / `'error'` modes. Animated AVIF sequences are not detected; `toPictureSet()` rejects `'passthrough'` with `INVALID_OPTIONS`.
+- **`PictureSet.revoked`** — Readonly getter alongside the existing idempotent `revoke()` and the new symbol-dispose support.
+- **`ImageWorkerApi.compress` result now carries `colorSpace`** (the color space the Worker realm actually used).
+- **`CompressionOptions.onProgress` accepts an optional second `index` argument** (passed by batch APIs).
+
 ## [1.5.0] - 2026-10-08
 
 ### Added

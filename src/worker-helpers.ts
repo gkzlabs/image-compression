@@ -8,6 +8,8 @@
  * No side effects on import — safe to use in any context.
  */
 
+import type { ColorSpace } from './types';
+import { createCanvas2D, decodeImageBitmap, fillBackground } from './canvas-utils';
 import type { ExifOrientation } from './exif';
 import { shrinkToTargetSize } from './target-size';
 import type { TargetSizeLadderOptions, TargetSizeLadderResult } from './target-size';
@@ -30,8 +32,9 @@ import type { TargetSizeLadderOptions, TargetSizeLadderResult } from './target-s
 export async function resizeOffscreen(
   file: File | Blob,
   maxWidthOrHeight: number,
+  colorSpace: ColorSpace = 'srgb',
 ): Promise<{ bitmap: ImageBitmap; width: number; height: number }> {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await decodeImageBitmap(file, colorSpace);
   const { width: srcW, height: srcH } = bitmap;
 
   // v1.0.2: maxWidthOrHeight <= 0 means "no resize" (keep original size).
@@ -67,7 +70,7 @@ export async function resizeOffscreen(
   // consistent with what the caller reports.
   targetW = Math.max(1, Math.round(targetW));
   targetH = Math.max(1, Math.round(targetH));
-  const resized = downscaleInSteps(bitmap, targetW, targetH);
+  const resized = downscaleInSteps(bitmap, targetW, targetH, colorSpace);
 
   // Release the original bitmap (no longer needed)
   bitmap.close();
@@ -100,6 +103,7 @@ export function downscaleInSteps(
   bitmap: ImageBitmap,
   targetW: number,
   targetH: number,
+  colorSpace: ColorSpace = 'srgb',
 ): { canvas: OffscreenCanvas; width: number; height: number } {
   // v1.1.0: NEVER allow a 0 (or NaN/negative) target dimension. A 0 target
   // makes the halving loop below spin forever: Math.round(1/2) === 1 in JS,
@@ -121,27 +125,27 @@ export function downscaleInSteps(
     // Halve (at most), keeping aspect ratio
     const nextW = Math.max(targetW, Math.round(curW / 2));
     const nextH = Math.max(targetH, Math.round(curH / 2));
-    const step = new OffscreenCanvas(nextW, nextH);
-    const stepCtx = step.getContext('2d', { willReadFrequently: false });
+    const stepPair = createCanvas2D(nextW, nextH, colorSpace, { willReadFrequently: false });
+    const stepCtx = stepPair.ctx;
     if (!stepCtx) break;
     stepCtx.imageSmoothingEnabled = true;
     stepCtx.imageSmoothingQuality = 'high';
     stepCtx.drawImage(source, 0, 0, nextW, nextH);
-    source = step as unknown as CanvasImageSource;
-    canvas = step;
+    source = stepPair.canvas as unknown as CanvasImageSource;
+    canvas = stepPair.canvas as OffscreenCanvas;
     curW = nextW;
     curH = nextH;
   }
 
   // Final draw to exact target dims (usually a ≤2× step from here)
   if (curW !== targetW || curH !== targetH) {
-    const final = new OffscreenCanvas(targetW, targetH);
-    const finalCtx = final.getContext('2d', { willReadFrequently: false });
+    const finalPair = createCanvas2D(targetW, targetH, colorSpace, { willReadFrequently: false });
+    const finalCtx = finalPair.ctx;
     if (finalCtx) {
       finalCtx.imageSmoothingEnabled = true;
       finalCtx.imageSmoothingQuality = 'high';
       finalCtx.drawImage(source, 0, 0, targetW, targetH);
-      canvas = final;
+      canvas = finalPair.canvas as OffscreenCanvas;
     }
   }
 
@@ -177,6 +181,7 @@ export function downscaleInSteps(
 export function applyExifOrientation(
   bitmap: ImageBitmap,
   orientation: ExifOrientation,
+  colorSpace: ColorSpace = 'srgb',
 ): { bitmap: ImageBitmap; width: number; height: number } {
   // Fast path: no rotation needed
   if (orientation === 1 || orientation < 1 || orientation > 8) {
@@ -188,8 +193,8 @@ export function applyExifOrientation(
   const w = swap ? bitmap.height : bitmap.width;
   const h = swap ? bitmap.width : bitmap.height;
 
-  const canvas = new OffscreenCanvas(w, h);
-  const ctx = canvas.getContext('2d');
+  const { canvas: exifCanvas, ctx } = createCanvas2D(w, h, colorSpace);
+  const canvas = exifCanvas as OffscreenCanvas;
   if (!ctx) {
     throw new Error('OffscreenCanvas 2d context unavailable for orientation');
   }
@@ -270,10 +275,14 @@ export async function encodeViaOffscreenCanvas(
   quality: number,
   /** v1.3.3: unsharp-mask strength applied before encoding (skip for PNG). */
   sharpen?: number,
+  /** v1.6.0: canvas color space (resolved by the caller — never throws here). */
+  colorSpace: ColorSpace = 'srgb',
+  /** v1.6.0: background fill for opaque output formats (JPEG only). */
+  backgroundColor?: string,
 ): Promise<Blob> {
   const { width, height } = bitmap;
-  const canvas = new OffscreenCanvas(width, height);
-  const ctx = canvas.getContext('2d');
+  const { canvas: offscreen, ctx } = createCanvas2D(width, height, colorSpace);
+  const canvas = offscreen as OffscreenCanvas;
   if (!ctx) {
     throw new Error('OffscreenCanvas 2d context unavailable for encode');
   }
@@ -290,11 +299,14 @@ export async function encodeViaOffscreenCanvas(
   // convertToBlob completes its GPU readback is exactly what triggers
   // Chrome 149's "image source is detached" error. The caller in worker.ts
   // closes the bitmap after the encode returns (see worker.ts compress()).
+  // v1.6.0: fill the background BEFORE drawing so transparent pixels in the
+  // source end up composited over the requested color (JPEG only).
+  fillBackground(ctx, width, height, format, backgroundColor);
   ctx.drawImage(bitmap, 0, 0);
   // v1.3.3: optional post-resize sharpening, in the Worker (was main-thread
   // only). Runs on the pixels just drawn at final size, before encoding.
   if (sharpen !== undefined && sharpen > 0) {
-    sharpenInPlace(ctx, sharpen, width, height);
+    sharpenInPlace(ctx, sharpen, width, height, colorSpace);
   }
   return await canvas.convertToBlob({ type: format, quality });
 }
@@ -375,7 +387,10 @@ export async function resolveEncodeFormat(
  * If you reach here, the main-thread decode already failed — this is the last
  * chance to decode HEIC client-side before the cascade gives up.
  */
-export async function tryDecodeHEIC(file: File | Blob): Promise<ImageBitmap | null> {
+export async function tryDecodeHEIC(
+  file: File | Blob,
+  colorSpace: ColorSpace = 'srgb',
+): Promise<ImageBitmap | null> {
   if (typeof ImageDecoder === 'undefined') return null;
   try {
     const supported = await ImageDecoder.isTypeSupported('image/heic');
@@ -384,7 +399,7 @@ export async function tryDecodeHEIC(file: File | Blob): Promise<ImageBitmap | nu
     const decoder = new ImageDecoder({ data: buffer, type: 'image/heic' });
     const { image } = await decoder.decode();
     decoder.close();
-    const bitmap = await createImageBitmap(image);
+    const bitmap = await decodeImageBitmap(image as unknown as ImageBitmapSource, colorSpace);
     return bitmap;
   } catch {
     return null;
@@ -413,22 +428,23 @@ export async function tryDecodeHEIC(file: File | Blob): Promise<ImageBitmap | nu
 export async function decodeHeicBitmap(
   file: File | Blob,
   decoderUrl?: string,
+  colorSpace: ColorSpace = 'srgb',
 ): Promise<ImageBitmap | null> {
-  const native = await tryDecodeHEIC(file);
+  const native = await tryDecodeHEIC(file, colorSpace);
   if (native) return native;
 
   // 1. A decoder the page already installed as a global (UMD/IIFE <script> tag).
   //    Checked before any import so we never spend a failed import attempt on it.
   const preinstalled = (globalThis as { heic2any?: unknown }).heic2any;
   if (typeof preinstalled === 'function') {
-    const viaGlobal = await runHeic2any(preinstalled as Heic2anyLike, file);
+    const viaGlobal = await runHeic2any(preinstalled as Heic2anyLike, file, colorSpace);
     if (viaGlobal) return viaGlobal;
   }
 
   // 2. The forwarded hatch URL (a decoder module loaded at runtime).
   const url = decoderUrl ?? (globalThis as { __IC_HEIC2ANY_URL?: string }).__IC_HEIC2ANY_URL;
   if (url) {
-    const viaHatch = await loadAndRun(() => import(/* @vite-ignore */ url), file);
+    const viaHatch = await loadAndRun(() => import(/* @vite-ignore */ url), file, colorSpace);
     if (viaHatch) return viaHatch;
   }
 
@@ -443,7 +459,7 @@ export async function decodeHeicBitmap(
   // simply yields nothing and the hatch/native paths remain (see
   // docs/BROWSER_COMPAT.md).
   const bareSpecifier = 'heic2any';
-  return await loadAndRun(() => import(/* @vite-ignore */ bareSpecifier), file);
+  return await loadAndRun(() => import(/* @vite-ignore */ bareSpecifier), file, colorSpace);
 }
 
 type Heic2anyLike = (opts: { blob: Blob; toType: string }) => Promise<Blob | Blob[]>;
@@ -452,12 +468,13 @@ type Heic2anyLike = (opts: { blob: Blob; toType: string }) => Promise<Blob | Blo
 async function runHeic2any(
   decoder: Heic2anyLike,
   file: File | Blob,
+  colorSpace: ColorSpace = 'srgb',
 ): Promise<ImageBitmap | null> {
   try {
     const result = await decoder({ blob: file, toType: 'image/jpeg' });
     const blob = Array.isArray(result) ? result[0] : result;
     if (!(blob instanceof Blob) || blob.size === 0) return null;
-    return await createImageBitmap(blob);
+    return await decodeImageBitmap(blob, colorSpace);
   } catch {
     return null;
   }
@@ -471,6 +488,7 @@ async function runHeic2any(
 async function loadAndRun(
   load: () => Promise<unknown>,
   file: File | Blob,
+  colorSpace: ColorSpace = 'srgb',
 ): Promise<ImageBitmap | null> {
   try {
     const mod = (await load()) as { default?: unknown };
@@ -478,9 +496,9 @@ async function loadAndRun(
     if (typeof candidate !== 'function') {
       const sideEffect = (globalThis as { heic2any?: unknown }).heic2any;
       if (typeof sideEffect !== 'function') return null;
-      return await runHeic2any(sideEffect as Heic2anyLike, file);
+      return await runHeic2any(sideEffect as Heic2anyLike, file, colorSpace);
     }
-    return await runHeic2any(candidate as Heic2anyLike, file);
+    return await runHeic2any(candidate as Heic2anyLike, file, colorSpace);
   } catch {
     return null;
   }
@@ -507,6 +525,7 @@ export function applyRotation(
   bitmap: ImageBitmap,
   rotate: 0 | 90 | 180 | 270 = 0,
   mirror?: 'horizontal' | 'vertical',
+  colorSpace: ColorSpace = 'srgb',
 ): { bitmap: ImageBitmap; width: number; height: number } {
   // Fast path: no rotation, no mirror → return as-is
   if (rotate === 0 && !mirror) {
@@ -518,8 +537,8 @@ export function applyRotation(
   const dstW = swap ? bitmap.height : bitmap.width;
   const dstH = swap ? bitmap.width : bitmap.height;
 
-  const canvas = new OffscreenCanvas(dstW, dstH);
-  const ctx = canvas.getContext('2d');
+  const { canvas: rotationCanvas, ctx } = createCanvas2D(dstW, dstH, colorSpace);
+  const canvas = rotationCanvas as OffscreenCanvas;
   if (!ctx) throw new Error('OffscreenCanvas 2D context unavailable for rotation');
 
   ctx.translate(dstW / 2, dstH / 2);
@@ -551,13 +570,14 @@ export function resizeExact(
   bitmap: ImageBitmap,
   width: number,
   height: number,
+  colorSpace: ColorSpace = 'srgb',
 ): { bitmap: ImageBitmap; width: number; height: number } {
   if (width === bitmap.width && height === bitmap.height) {
     return { bitmap, width, height };
   }
 
-  const canvas = new OffscreenCanvas(width, height);
-  const ctx = canvas.getContext('2d');
+  const { canvas: resizeCanvas, ctx } = createCanvas2D(width, height, colorSpace);
+  const canvas = resizeCanvas as OffscreenCanvas;
   if (!ctx) throw new Error('OffscreenCanvas 2D context unavailable for resize');
 
   ctx.imageSmoothingEnabled = true;
@@ -595,6 +615,7 @@ export function applyTransforms(
     width?: number;
     height?: number;
   } = {},
+  colorSpace: ColorSpace = 'srgb',
 ): { bitmap: ImageBitmap; width: number; height: number } {
   const rotate = opts.rotate ?? 0;
   const mirror = opts.mirror;
@@ -622,8 +643,8 @@ export function applyTransforms(
   const finalH = hasExactResize ? exactH! : afterRotateH;
 
   // 2. Create canvas with final dimensions
-  const canvas = new OffscreenCanvas(finalW, finalH);
-  const ctx = canvas.getContext('2d');
+  const { canvas: transformsCanvas, ctx } = createCanvas2D(finalW, finalH, colorSpace);
+  const canvas = transformsCanvas as OffscreenCanvas;
   if (!ctx) throw new Error('OffscreenCanvas 2D context unavailable for transforms');
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
@@ -668,13 +689,15 @@ export function applySharpen(
   strength: number,
   width: number,
   height: number,
+  colorSpace: ColorSpace = 'srgb',
 ): HTMLCanvasElement {
   // 1. Source canvas at final dims
   // Use OffscreenCanvas (not document.createElement) — consistent with the
   // rest of worker-helpers, and works in both Worker + happy-dom test env
   // (vitest polyfills OffscreenCanvas to @napi-rs/canvas).
-  const base = new OffscreenCanvas(width, height);
-  const baseCtx = base.getContext('2d');
+  const basePair = createCanvas2D(width, height, colorSpace);
+  const base = basePair.canvas;
+  const baseCtx = basePair.ctx;
   if (!baseCtx) {
     throw new Error('OffscreenCanvas 2d context unavailable for sharpen');
   }
@@ -689,8 +712,9 @@ export function applySharpen(
   // the classic fast alternative and direction-independent.)
   const smallW = Math.max(1, Math.round(width / 4));
   const smallH = Math.max(1, Math.round(height / 4));
-  const small = new OffscreenCanvas(smallW, smallH);
-  const smallCtx = small.getContext('2d');
+  const smallPair = createCanvas2D(smallW, smallH, colorSpace);
+  const small = smallPair.canvas;
+  const smallCtx = smallPair.ctx;
   if (!smallCtx) {
     throw new Error('OffscreenCanvas 2d context unavailable for sharpen');
   }
@@ -698,8 +722,9 @@ export function applySharpen(
   smallCtx.imageSmoothingQuality = 'medium';
   smallCtx.drawImage(base, 0, 0, smallW, smallH);
 
-  const blur = new OffscreenCanvas(width, height);
-  const blurCtx = blur.getContext('2d');
+  const blurPair = createCanvas2D(width, height, colorSpace);
+  const blur = blurPair.canvas;
+  const blurCtx = blurPair.ctx;
   if (!blurCtx) {
     throw new Error('OffscreenCanvas 2d context unavailable for sharpen');
   }
@@ -708,8 +733,9 @@ export function applySharpen(
   blurCtx.drawImage(small, 0, 0, width, height);
 
   // 3. Difference = |original − blurred|. Using 'difference' composite.
-  const diff = new OffscreenCanvas(width, height);
-  const diffCtx = diff.getContext('2d');
+  const diffPair = createCanvas2D(width, height, colorSpace);
+  const diff = diffPair.canvas;
+  const diffCtx = diffPair.ctx;
   if (diffCtx) {
     diffCtx.drawImage(base, 0, 0);
     diffCtx.globalCompositeOperation = 'difference';
@@ -717,8 +743,9 @@ export function applySharpen(
   }
 
   // 4. Add back scaled: result = original + strength × difference
-  const out = new OffscreenCanvas(width, height);
-  const outCtx = out.getContext('2d');
+  const outPair = createCanvas2D(width, height, colorSpace);
+  const out = outPair.canvas;
+  const outCtx = outPair.ctx;
   if (!outCtx) {
     throw new Error('OffscreenCanvas 2d context unavailable for sharpen');
   }
@@ -749,9 +776,10 @@ export function sharpenInPlace(
   strength: number,
   width: number,
   height: number,
+  colorSpace: ColorSpace = 'srgb',
 ): void {
   if (!(strength > 0)) return;
-  const sharpened = applySharpen(ctx.canvas as unknown as CanvasImageSource, strength, width, height);
+  const sharpened = applySharpen(ctx.canvas as unknown as CanvasImageSource, strength, width, height, colorSpace);
   ctx.save();
   // 'copy' replaces the pixels instead of blending the mask on top (a plain
   // drawImage with source-over would double the original luminance).
@@ -794,6 +822,10 @@ export async function encodeOffscreenWithTransforms(
     keepAspectRatio?: boolean;
     /** v1.3.3: unsharp-mask strength applied to the drawn pixels before encoding. */
     sharpen?: number;
+    /** v1.6.0: resolved canvas color space. */
+    colorSpace?: ColorSpace;
+    /** v1.6.0: background fill for JPEG output. */
+    backgroundColor?: string;
   },
 ): Promise<{ blob: Blob; width: number; height: number }> {
   const srcW = source.width;
@@ -851,14 +883,16 @@ export async function encodeOffscreenWithTransforms(
   // Order (all relative to the canvas center): rotate → mirror → scale → draw.
   // Shared with the target-size ladder via drawTransformed() so a maxSizeMB
   // re-encode can never silently drop the rotation (see drawTransformed).
-  const canvas = new OffscreenCanvas(finalW, finalH);
-  const ctx = canvas.getContext('2d');
+  const cs = opts.colorSpace ?? 'srgb';
+  const { canvas: transformCanvas, ctx } = createCanvas2D(finalW, finalH, cs);
+  const canvas = transformCanvas as OffscreenCanvas;
   if (!ctx) throw new Error('OffscreenCanvas 2d context unavailable for transformed encode');
+  fillBackground(ctx, finalW, finalH, format, opts.backgroundColor);
   drawTransformed(ctx, source, finalW, finalH, { rotate, mirror });
   // v1.3.3: sharpen the transformed pixels before encoding (PNG is skipped by
   // the caller — see worker.ts, matching the main-thread canvas-main rule).
   if (opts.sharpen !== undefined && opts.sharpen > 0) {
-    sharpenInPlace(ctx, opts.sharpen, finalW, finalH);
+    sharpenInPlace(ctx, opts.sharpen, finalW, finalH, cs);
   }
 
   const blob = await canvas.convertToBlob({ type: format, quality });
@@ -879,7 +913,7 @@ export async function encodeOffscreenWithTransforms(
  * ladder step (which shrinks both dimensions proportionally).
  */
 export function drawTransformed(
-  ctx: OffscreenCanvasRenderingContext2D,
+  ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
   source: ImageBitmap,
   targetW: number,
   targetH: number,
@@ -940,20 +974,28 @@ export async function encodeWithTargetSize(
     mirror?: 'horizontal' | 'vertical';
     /** v1.3.3: unsharp-mask strength re-applied on EVERY ladder step. */
     sharpen?: number;
+    /** v1.6.0: resolved canvas color space re-applied on every ladder step. */
+    colorSpace?: ColorSpace;
+    /** v1.6.0: background fill for JPEG re-applied on every ladder step. */
+    backgroundColor?: string;
   },
   ladder?: TargetSizeLadderOptions,
 ): Promise<TargetSizeLadderResult | null> {
   const targetBytes = maxMB * 1024 * 1024;
   const useTransform = transform !== undefined && (transform.rotate !== undefined || transform.mirror !== undefined);
   const sharpen = transform?.sharpen;
+  const cs = transform?.colorSpace ?? 'srgb';
+  const backgroundColor = transform?.backgroundColor;
   return shrinkToTargetSize(source, width, height, format, quality, targetBytes, (w, h, q) =>
     new Promise<Blob | null>((resolve) => {
-      const canvas = new OffscreenCanvas(w, h);
-      const ctx = canvas.getContext('2d');
+      const { canvas: stepCanvas, ctx } = createCanvas2D(w, h, cs);
+      const canvas = stepCanvas as OffscreenCanvas;
       if (!ctx) {
         resolve(null);
         return;
       }
+      // v1.6.0: every ladder encode re-fills the background (JPEG only).
+      fillBackground(ctx, w, h, format, backgroundColor);
       if (useTransform) {
         drawTransformed(ctx, source, w, h, transform);
       } else {
@@ -966,7 +1008,7 @@ export async function encodeWithTargetSize(
       // unsharpened image, the same class of bug drawTransformed() fixed for
       // rotate/mirror in v1.3.1.
       if (sharpen !== undefined && sharpen > 0) {
-        sharpenInPlace(ctx, sharpen, w, h);
+        sharpenInPlace(ctx, sharpen, w, h, cs);
       }
       canvas.convertToBlob({ type: format, quality: q }).then(resolve).catch(() => resolve(null));
     }),

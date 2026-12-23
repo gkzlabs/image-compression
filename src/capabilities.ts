@@ -1,3 +1,4 @@
+import { supportsDisplayP3Canvas } from './canvas-utils';
 import type { DeviceCapabilities, DeviceTier } from './types';
 
 /**
@@ -147,5 +148,7 @@ export async function detectCapabilities(): Promise<DeviceCapabilities> {
     saveData,
     effectiveType,
     tier,
+    // v1.6.0: main-thread display-p3 canvas support (optional field).
+    displayP3: supportsDisplayP3Canvas(),
   };
 }

@@ -22,7 +22,8 @@
  * - Object URLs are owned by the returned set; callers must `revoke()` them or
  *   the blobs are pinned in memory for the page's lifetime.
  */
-import type { CompressionOptions, OutputFormat } from './types';
+import { DISPOSE_SYMBOL, type MaybeDisposable } from './disposable';
+import { CompressionError, type CompressionOptions, type OutputFormat } from './types';
 import { ImageCompression } from './service';
 import { canEncodeFormat } from './worker-helpers';
 
@@ -37,14 +38,16 @@ export interface PictureSource {
   height: number;
 }
 
-export interface PictureSet {
+export interface PictureSet extends MaybeDisposable {
   /** The format every browser can show (the caller's `options.format`). */
   fallback: PictureSource;
   /** Modern formats the browser can encode, best-first (AVIF, then WebP). */
   sources: PictureSource[];
   /** Complete `<picture>` markup referencing the object URLs above. */
   html: string;
-  /** Revoke every object URL created for this set. */
+  /** v1.6.0: true once `revoke()` ran (all object URLs released). */
+  readonly revoked: boolean;
+  /** Revoke every object URL created for this set (idempotent). */
   revoke(): void;
 }
 
@@ -56,6 +59,14 @@ export async function toPictureSet(
   options: CompressionOptions = {},
   service?: ImageCompression,
 ): Promise<PictureSet> {
+  // v1.6.0: 'passthrough' is rejected here — PictureSource.type is an
+  // OutputFormat and an animated GIF/APNG passthrough has no place in <picture>.
+  if (options.animatedHandling === 'passthrough') {
+    throw new CompressionError(
+      'INVALID_OPTIONS',
+      'animatedHandling: "passthrough" is not supported by toPictureSet(); use "first-frame" or "error".',
+    );
+  }
   const svc = service ?? new ImageCompression();
   const ownedUrls: string[] = [];
   const urlFor = (blob: Blob): string => {
@@ -102,14 +113,30 @@ export async function toPictureSet(
       '</picture>',
     ].join('\n');
 
-    return {
+    let isRevoked = false;
+    const revoke = () => {
+      if (isRevoked) return;
+      isRevoked = true;
+      for (const url of ownedUrls.splice(0)) URL.revokeObjectURL(url);
+    };
+    const pictureSet = {
       fallback,
       sources,
       html,
-      revoke: () => {
-        for (const url of ownedUrls.splice(0)) URL.revokeObjectURL(url);
+      get revoked() {
+        return isRevoked;
       },
+      revoke,
     };
+    // v1.6.0: `using set = await toPictureSet(...)` support.
+    Object.defineProperty(pictureSet, DISPOSE_SYMBOL, {
+      value: revoke,
+      configurable: true,
+      writable: true,
+    });
+    // Cast: under lib ESNext.Disposable the `MaybeDisposable` symbol member is
+    // only attached at runtime (defineProperty above), not present on the literal.
+    return pictureSet as PictureSet;
   } finally {
     // Only dispose a service this helper created; a caller-supplied one is theirs.
     if (!service) svc.dispose();
