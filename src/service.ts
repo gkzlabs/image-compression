@@ -1,10 +1,20 @@
 import { detectCapabilities } from './capabilities';
-import { readImageDimensions } from './image-header';
+import {
+  createCanvas2D,
+  decodeImageBitmap,
+  fillBackground,
+  resolveColorSpace,
+  validateBackgroundColor,
+} from './canvas-utils';
+import { DISPOSE_SYMBOL, type MaybeDisposable } from './disposable';
+import { isAnimatedImage, readImageDimensions } from './image-header';
 import { wrap as rpcWrap } from './rpc';
 import { shrinkToTargetSize } from './target-size';
 import { CompressionError, CompressionErrorCode, extensionForMimeType } from './types';
 import { applyRotation, canEncodeFormat, downscaleInSteps } from './worker-helpers';
 import type {
+  BatchItemResult,
+  ColorSpace,
   CompressionOptions,
   CompressionPath,
   CompressionProgress,
@@ -55,6 +65,37 @@ export { resolveWorker, workerFallbackUrl };
 // ============================================================================
 import { tryDecodeHEICLazy } from './heic';
 export { tryDecodeHEICLazy } from './heic';
+
+/**
+ * v1.6.0: batch concurrency resolution for `compressAllSettled()` — mirrors
+ * `compressAll()` semantics (default 2; `0`/negative = unlimited) while also
+ * clamping NaN and the (0, 1) interval to 1 worker (a 0-worker pool would
+ * resolve an array of holes without running anything).
+ */
+function resolveConcurrency(maxConcurrency: number | undefined, total: number): number {
+  if (total === 0) return 0;
+  if (maxConcurrency === undefined || Number.isNaN(maxConcurrency)) {
+    return Math.min(2, total);
+  }
+  if (maxConcurrency <= 0) return total;
+  return Math.min(Math.max(1, Math.floor(maxConcurrency)), total);
+}
+
+/** v1.6.0: normalize any thrown value into a `CompressionError`. */
+function toCompressionError(err: unknown): CompressionError {
+  if (err instanceof CompressionError) return err;
+  if (err instanceof DOMException && err.name === 'AbortError') {
+    return new CompressionError('ABORTED', 'Compression was aborted', { cause: err });
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  return new CompressionError('UNKNOWN', message, { cause: err });
+}
+
+/**
+ * v1.6.0: explicit resource management (`using`) — merged into the class type in
+ * this same module so the runtime property attached below is typed.
+ */
+export interface ImageCompression extends MaybeDisposable {}
 
 /**
  * Framework-agnostic image compression service with progressive enhancement.
@@ -475,12 +516,28 @@ export class ImageCompression {
       onProgress?.(p);
     };
 
+    // v1.6.0: reject an invalid CSS background color before any work is done
+    // (throws CompressionError('INVALID_OPTIONS')).
+    if (options.backgroundColor !== undefined) {
+      validateBackgroundColor(options.backgroundColor);
+    }
+
+    // v1.6.0: read the 64 KB header at most once and share it between the
+    // maxPixels decompression-bomb guard and the animated-image pre-flight.
+    const wantsPixelGuard = options.maxPixels !== undefined && options.maxPixels > 0;
+    const wantsAnimatedCheck =
+      options.animatedHandling === 'passthrough' || options.animatedHandling === 'error';
+    let headBytes: Uint8Array | undefined;
+    if (wantsPixelGuard || wantsAnimatedCheck) {
+      headBytes = await ImageCompression.readFileHead(file);
+    }
+
     // v1.5.0: decompression-bomb guard — cheapest check first, before capability
     // probing, decode or worker spawn. Throws rather than falling back: quietly
     // forwarding an over-budget image to the server would defeat the caller's
     // budget. Header-only, so an allowed image pays one 64 KB read.
-    if (options.maxPixels !== undefined && options.maxPixels > 0) {
-      await ImageCompression.assertWithinPixelBudget(file, options.maxPixels);
+    if (wantsPixelGuard) {
+      ImageCompression.assertWithinPixelBudget(headBytes, options.maxPixels as number);
     }
 
     // Stage 1: Detect capabilities
@@ -489,6 +546,46 @@ export class ImageCompression {
     this.checkAborted(options.signal);
 
     const originalSize = file.size;
+    // v1.6.0: the color space this (main-thread) realm can actually use.
+    const actualColorSpace = resolveColorSpace(options.colorSpace);
+
+    // v1.6.0: animated-image pre-flight — only when the caller asked for
+    // 'passthrough' or 'error' (the default 'first-frame' pays zero cost and
+    // never touches the file).
+    if (wantsAnimatedCheck) {
+      let animated = false;
+      try {
+        animated = headBytes !== undefined
+          ? await isAnimatedImage(file, headBytes)
+          : await isAnimatedImage(file);
+      } catch {
+        animated = false;
+      }
+      if (animated) {
+        if (options.animatedHandling === 'error') {
+          throw new CompressionError('ANIMATED_IMAGE', 'Animated images are not supported');
+        }
+        const dims = headBytes ? readImageDimensions(headBytes) : null;
+        emit({
+          stage: 'fallback',
+          percent: 100,
+          path: 'passthrough',
+          message: 'Animated image passed through as-is (animatedHandling: "passthrough")',
+        });
+        return ImageCompression.buildResult(
+          file as Blob,
+          originalSize,
+          'passthrough',
+          caps.tier,
+          performance.now() - start,
+          dims?.width ?? 0,
+          dims?.height ?? 0,
+          file.type || 'application/octet-stream',
+          file,
+          true,
+        );
+      }
+    }
     /** v1.3.3: true once the HEIC file has been decoded on the main thread.
      *  When the Worker owns HEIC decoding this stays false until/unless the
      *  Worker fails, at which point the cascade catch decodes here instead. */
@@ -582,7 +679,7 @@ export class ImageCompression {
         });
       } else {
         emit({ stage: 'decoding', percent: 10, message: 'Decoding HEIC (may load WASM decoder)...' });
-        const decoded = await tryDecodeHEICLazy(file);
+        const decoded = await tryDecodeHEICLazy(file, actualColorSpace);
         this.checkAborted(options.signal);
         if (decoded) {
           file = decoded;
@@ -655,6 +752,9 @@ export class ImageCompression {
               outputQuality: result.outputQuality,
               outputScale: result.outputScale,
             }),
+            // v1.6.0: actual color space reported by the path (undefined for
+            // passthrough/server-fallback).
+            result.colorSpace,
           );
           const finalResult = await ImageCompression.applyTransformsIfRequested(
             baseResult,
@@ -686,7 +786,7 @@ export class ImageCompression {
         // remaining cascade paths need a decodable image — decode on the main
         // thread once before the next attempt instead of failing the cascade.
         if (this.isHEICFile(file) && !heicPreDecoded) {
-          const decoded = await tryDecodeHEICLazy(file);
+          const decoded = await tryDecodeHEICLazy(file, actualColorSpace);
           if (decoded) {
             file = decoded;
             heicPreDecoded = true;
@@ -822,6 +922,59 @@ export class ImageCompression {
 
       launchNext();
     });
+  }
+
+  /**
+   * v1.6.0: per-file batch outcome — never rejects for an individual file's
+   * failure. Same concurrency semantics as `compressAll()` (default 2;
+   * `maxConcurrency: 0` or negative = unlimited), but every entry is a
+   * discriminated `BatchItemResult` carrying either the result or the
+   * `CompressionError` for that file, in input order.
+   *
+   * `ok: true` only means `compress()` did not throw — inspect
+   * `result.path === 'server-fallback'` (also surfaced as `degraded: true`)
+   * to detect files the cascade could not compress.
+   *
+   * `options.onProgress` receives `(progress, index)` for each file.
+   */
+  async compressAllSettled(
+    files: readonly (File | Blob)[],
+    options: CompressionOptions = {},
+  ): Promise<BatchItemResult[]> {
+    const concurrency = resolveConcurrency(options.maxConcurrency, files.length);
+    const results = new Array<BatchItemResult>(files.length);
+    let nextIndex = 0;
+
+    const worker = async () => {
+      while (nextIndex < files.length) {
+        const i = nextIndex++;
+        const input = files[i];
+        const itemOptions: CompressionOptions = options.onProgress
+          ? { ...options, onProgress: (p) => options.onProgress?.(p, i) }
+          : options;
+
+        try {
+          const result = await this.compress(input, itemOptions);
+          results[i] = {
+            ok: true,
+            index: i,
+            input,
+            result,
+            degraded: result.path === 'server-fallback',
+          };
+        } catch (err) {
+          results[i] = {
+            ok: false,
+            index: i,
+            input,
+            error: toCompressionError(err),
+          };
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: concurrency }, worker));
+    return results;
   }
 
   /**
@@ -964,7 +1117,7 @@ export class ImageCompression {
     // otherwise have its own worker terminated mid-flight.
     this.suspendWorkerIdleTimer();
     try {
-      const { blob, width, height, mimeType, targetMet, outputQuality, outputScale } =
+      const { blob, width, height, mimeType, targetMet, outputQuality, outputScale, colorSpace } =
         await worker.compress(file, workerOptions, onProgress);
       return {
         blob,
@@ -972,6 +1125,8 @@ export class ImageCompression {
         width,
         height,
         mimeType,
+        // v1.6.0: color space the Worker actually encoded in (its own probe).
+        colorSpace,
         // v1.4.0: the in-worker ladder reports which quality/scale it used and
         // whether the budget was met — carried up so the result can expose it.
         ...metaWith({ targetMet, outputQuality, outputScale }),
@@ -1001,12 +1156,16 @@ export class ImageCompression {
       mirror,
     } = options;
     const onProgress = options.onProgress;
+    // v1.6.0: resolve the color space in the main-thread realm; decode with
+    // colorSpaceConversion: 'none' only when display-p3 is really available.
+    const colorSpace = resolveColorSpace(options.colorSpace);
+    const backgroundColor = options.backgroundColor;
 
     // Try createImageBitmap first (HW decode)
     let bitmap: ImageBitmap | null = null;
     if (caps.hasCreateImageBitmap) {
       try {
-        bitmap = await createImageBitmap(file);
+        bitmap = await decodeImageBitmap(file, colorSpace);
       } catch {
         bitmap = null;
       }
@@ -1043,7 +1202,7 @@ export class ImageCompression {
       const orientation = await readExifOrientation(file);
       if (orientation !== 1) {
         // v0.10.2: applyExifOrientation is sync again (uses transferToImageBitmap)
-        const rotated = applyExifOrientation(bitmap, orientation);
+        const rotated = applyExifOrientation(bitmap, orientation, colorSpace);
         bitmap.close();
         bitmap = rotated.bitmap as unknown as ImageBitmap;
         outWidth = rotated.width;
@@ -1058,6 +1217,7 @@ export class ImageCompression {
         bitmap as unknown as ImageBitmap,
         (rotate as 0 | 90 | 180 | 270 | undefined) ?? 0,
         mirror,
+        colorSpace,
       );
       bitmap.close();
       bitmap = rotated.bitmap as unknown as ImageBitmap;
@@ -1135,14 +1295,16 @@ export class ImageCompression {
     // Skipped for lossless PNG — no point sharpening lossless pixels.
     if (sharpen > 0 && format !== 'image/png') {
       const { applySharpen } = await import('./worker-helpers');
-      const sharpened = applySharpen(encodeSource, sharpen, targetW, targetH);
+      const sharpened = applySharpen(encodeSource, sharpen, targetW, targetH, colorSpace);
       encodeSource = sharpened;
     }
-    const canvas = document.createElement('canvas');
-    canvas.width = targetW;
-    canvas.height = targetH;
-    const ctx = canvas.getContext('2d');
+    const { canvas: mainCanvas, ctx } = createCanvas2D(targetW, targetH, colorSpace, {
+      kind: 'html',
+    });
+    const canvas = mainCanvas as HTMLCanvasElement;
     if (!ctx) throw new Error('Canvas2D context unavailable');
+    // v1.6.0: fill the JPEG background BEFORE the final draw.
+    fillBackground(ctx, targetW, targetH, format, backgroundColor);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     // v0.10.10: when needsResize is true, draw at target dimensions
@@ -1157,6 +1319,7 @@ export class ImageCompression {
         bitmap as unknown as ImageBitmap,
         targetW,
         targetH,
+        colorSpace,
       );
       ctx.drawImage(scaled.canvas as unknown as CanvasImageSource, 0, 0);
     } else {
@@ -1175,6 +1338,7 @@ export class ImageCompression {
       width: targetW,
       height: targetH,
       mimeType: format,
+      colorSpace,
     };
   }
 
@@ -1269,11 +1433,13 @@ export class ImageCompression {
 
     const format = result.mimeType || 'image/jpeg';
     const quality = options.quality ?? 0.85;
+    // v1.6.0: preserve the result's color space through the re-encode.
+    const colorSpace: ColorSpace = result.colorSpace ?? resolveColorSpace(options.colorSpace);
 
     // Stage 2a: decode the compressed output
     let bitmap: ImageBitmap;
     try {
-      bitmap = await createImageBitmap(result.blob);
+      bitmap = await decodeImageBitmap(result.blob, colorSpace);
     } catch (err) {
       // Decode failed — return original result with a warning.
       // We don't fail the whole compress() because the user did get
@@ -1322,15 +1488,17 @@ export class ImageCompression {
     const finalH: number = hasExactResize ? (exactH as number) : afterRotateH;
 
     // Stage 2c: re-encode — draw directly with transform math (no transfer)
-    const canvas = document.createElement('canvas');
-    canvas.width = finalW;
-    canvas.height = finalH;
-    const ctx = canvas.getContext('2d');
+    const { canvas: transformCanvas, ctx } = createCanvas2D(finalW, finalH, colorSpace, {
+      kind: 'html',
+    });
+    const canvas = transformCanvas as HTMLCanvasElement;
     if (!ctx) {
       bitmap.close();
       console.warn('[ImageCompression] applyTransforms: Canvas2D context unavailable');
       return result;
     }
+    // v1.6.0: keep the JPEG background across the re-encode.
+    fillBackground(ctx, finalW, finalH, format, options.backgroundColor);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     if (hasTransform) {
@@ -1373,6 +1541,9 @@ export class ImageCompression {
       finalH,
       format,
       result.file,
+      false,
+      undefined,
+      colorSpace,
     );
     return newResult;
   }
@@ -1427,11 +1598,13 @@ export class ImageCompression {
 
     const format = result.mimeType || 'image/jpeg';
     const baseQuality = options.quality ?? 0.85;
+    // v1.6.0: preserve the result's color space through every ladder re-encode.
+    const colorSpace: ColorSpace = result.colorSpace ?? resolveColorSpace(options.colorSpace);
 
     // Decode the compressed output once; reuse for every ladder step.
     let bitmap: ImageBitmap;
     try {
-      bitmap = await createImageBitmap(result.blob);
+      bitmap = await decodeImageBitmap(result.blob, colorSpace);
     } catch (err) {
       console.warn('[ImageCompression] reachTargetSize: failed to decode output blob', err);
       return result;
@@ -1450,14 +1623,16 @@ export class ImageCompression {
         targetBytes,
         (w, h, q) =>
           new Promise<Blob | null>((resolve) => {
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
+            const { canvas: ladderCanvas, ctx } = createCanvas2D(w, h, colorSpace, {
+              kind: 'html',
+            });
+            const canvas = ladderCanvas as HTMLCanvasElement;
             if (!ctx) {
               resolve(null);
               return;
             }
+            // v1.6.0: every ladder step re-fills the JPEG background.
+            fillBackground(ctx, w, h, format, options.backgroundColor);
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(bitmap, 0, 0, w, h);
@@ -1504,6 +1679,7 @@ export class ImageCompression {
           outputQuality: shrunk.quality,
           outputScale: shrunk.scale,
         }),
+        colorSpace,
       );
     } finally {
       bitmap.close();
@@ -1580,6 +1756,8 @@ export class ImageCompression {
             outputQuality: result.outputQuality,
             outputScale: result.outputScale,
           }),
+          // v1.6.0: actual color space reported by the forced path.
+          result.colorSpace,
         );
         const finalResult = await ImageCompression.applyTransformsIfRequested(
           baseResult,
@@ -1634,15 +1812,19 @@ export class ImageCompression {
    * decompression bomb costs one small read instead of a multi-GB decode.
    * Containers we cannot parse (AVIF/HEIC/ISOBMFF, BMP, TIFF, …) pass through.
    */
-  private static async assertWithinPixelBudget(file: File | Blob, maxPixels: number): Promise<void> {
-    let header: Uint8Array;
+  private static async readFileHead(
+    file: File | Blob,
+    maxBytes = ImageCompression.PIXEL_GUARD_HEADER_BYTES,
+  ): Promise<Uint8Array | undefined> {
     try {
-      header = new Uint8Array(
-        await file.slice(0, ImageCompression.PIXEL_GUARD_HEADER_BYTES).arrayBuffer(),
-      );
+      return new Uint8Array(await file.slice(0, maxBytes).arrayBuffer());
     } catch {
-      return; // unreadable file — let the normal cascade report it
+      return undefined; // unreadable file — let the normal cascade report it
     }
+  }
+
+  private static assertWithinPixelBudget(header: Uint8Array | undefined, maxPixels: number): void {
+    if (!header) return;
     const dims = readImageDimensions(header);
     if (!dims) return; // unknown container (AVIF/HEIC/BMP/TIFF/…) — nothing to assert
     const pixels = dims.width * dims.height;
@@ -1710,8 +1892,12 @@ export class ImageCompression {
     originalFile?: File | Blob,
     preserveOriginalName = false,
     targetSize?: TargetSizeMeta,
+    colorSpace?: ColorSpace,
   ): CompressionResult {
     const meta = metaWith(targetSize);
+    // v1.6.0: only attach `colorSpace` when the path reported one (keeps
+    // passthrough / server-fallback results identical to v1.5.x).
+    const colorMeta: { colorSpace?: ColorSpace } = colorSpace !== undefined ? { colorSpace } : {};
     // Fast path: input is already a File with matching type + no rename needed.
     // Returns the original File reference (no copy, no allocation).
     if (blob instanceof File && blob.type === mimeType) {
@@ -1731,6 +1917,7 @@ export class ImageCompression {
           durationMs,
           tier,
           ...meta,
+          ...colorMeta,
         };
       }
     }
@@ -1769,6 +1956,7 @@ export class ImageCompression {
       durationMs,
       tier,
       ...meta,
+      ...colorMeta,
     };
   }
 
@@ -1842,3 +2030,14 @@ export class ImageCompression {
     this.terminate();
   }
 }
+
+// v1.6.0: explicit resource management — `using svc = new ImageCompression()`
+// finds `[Symbol.dispose]` (or the Symbol.for fallback on old engines). Defined
+// in the same module as the class so `sideEffects: false` cannot drop it.
+Object.defineProperty(ImageCompression.prototype, DISPOSE_SYMBOL, {
+  value(this: ImageCompression) {
+    this.dispose();
+  },
+  configurable: true,
+  writable: true,
+});

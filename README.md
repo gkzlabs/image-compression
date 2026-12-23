@@ -136,9 +136,37 @@ export class MyComponent {
 new ImageCompression();
 .compress(file: File | Blob, options?: CompressionOptions): Promise<CompressionResult>
 .compressAll(files: (File|Blob)[], options?, maxConcurrent?): Promise<(CompressionResult|null)[]>
+.compressAllSettled(files: readonly (File|Blob)[], options?): Promise<BatchItemResult[]>  // v1.6.0
 .getCapabilities(): Promise<DeviceCapabilities>
 .terminate(): void   // Stop the Web Worker
 .dispose(): void     // Same as terminate (for symmetry with framework lifecycles)
+```
+
+```ts
+// v1.6.0 — stateless helpers (one shared service, 30s idle worker timeout)
+import {
+  compressImage,
+  compressImagesSettled,
+  disposeSharedCompression,
+} from '@gkzlabs/image-compression';
+const result = await compressImage(file, { quality: 0.85 });
+const settled = await compressImagesSettled(files); // per-file ok | error, never rejects
+
+// v1.6.0 — explicit resource management (TS 5.2+ with lib ESNext.Disposable)
+using svc = new ImageCompression();
+using set = await toPictureSet(file);   // revokes every object URL at scope exit
+
+// v1.6.0 — animated images
+import { isAnimatedImage, isAnimatedImageBytes } from '@gkzlabs/image-compression';
+if (await isAnimatedImage(file)) { /* ... */ }
+await svc.compress(gif, { animatedHandling: 'passthrough' }); // or 'error' | 'first-frame' (default)
+
+// v1.6.0 — Display P3 + JPEG background
+const out = await svc.compress(alphaPng, {
+  format: 'image/jpeg',
+  colorSpace: 'display-p3',   // falls back to 'srgb' where unsupported; read out.colorSpace
+  backgroundColor: '#ffffff', // opaque formats only (JPEG); INVALID_OPTIONS when invalid
+});
 ```
 
 > **`compressAll()` return type:** with `continueOnError: true`, failed files
@@ -271,8 +299,14 @@ interface CompressionOptions {
   passThroughUnderBytes?: number;
   /** AbortSignal for cancellation */
   signal?: AbortSignal;
-  /** Progress callback */
-  onProgress?: (progress: CompressionProgress) => void;
+  /** Progress callback; batch APIs pass the file index as the 2nd argument (v1.6.0) */
+  onProgress?: (progress: CompressionProgress, index?: number) => void;
+  /** Canvas color space (v1.6.0): 'srgb' (default) | 'display-p3' (opt-in, falls back to srgb) */
+  colorSpace?: ColorSpace;
+  /** CSS background color for opaque output formats — JPEG only (v1.6.0). Invalid → INVALID_OPTIONS */
+  backgroundColor?: string;
+  /** Animated images (v1.6.0): 'first-frame' (default) | 'passthrough' | 'error' */
+  animatedHandling?: AnimatedHandling;
 }
 ```
 
@@ -288,6 +322,9 @@ import type {
   CompressionPath,
   OutputFormat,
   DeviceTier,
+  BatchItemResult,
+  AnimatedHandling,
+  ColorSpace,
 } from '@gkzlabs/image-compression';
 ```
 

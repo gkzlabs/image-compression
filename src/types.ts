@@ -20,6 +20,23 @@ export type CompressionPath =
 
 export type OutputFormat = 'image/jpeg' | 'image/webp' | 'image/png' | 'image/avif';
 
+/**
+ * v1.6.0: canvas color space for the pipeline. `'display-p3'` is opt-in and
+ * silently falls back to `'srgb'` when the current realm cannot create a
+ * display-p3 2D context (the engine reports what it actually got on
+ * `CompressionResult.colorSpace`).
+ */
+export type ColorSpace = 'srgb' | 'display-p3';
+
+/**
+ * v1.6.0: what to do when the input is an animated image
+ * (Animated GIF87a/89a, animated WebP, APNG).
+ * - `'first-frame'` (default): encode the first frame like before (no detection cost).
+ * - `'passthrough'`: return the original bytes untouched (`path: 'passthrough'`).
+ * - `'error'`: throw `CompressionError('ANIMATED_IMAGE')`.
+ */
+export type AnimatedHandling = 'first-frame' | 'passthrough' | 'error';
+
 export type DeviceTier = 'high' | 'mid' | 'low';
 
 /**
@@ -250,8 +267,31 @@ export interface CompressionOptions {
    * await point (capability detection, each path attempt).
    */
   signal?: AbortSignal;
-  /** Progress callback — fired at each stage transition */
-  onProgress?: (progress: CompressionProgress) => void;
+  /**
+   * Progress callback — fired at each stage transition.
+   * v1.6.0: batch APIs (`compressAll` / `compressAllSettled` / `compressImagesSettled`)
+   * pass the zero-based file index as the optional second argument.
+   */
+  onProgress?: (progress: CompressionProgress, index?: number) => void;
+  /**
+   * v1.6.0: canvas color space for decoding/encoding. Default: `'srgb'`.
+   * `'display-p3'` is opt-in; when the current realm cannot create a
+   * display-p3 2D context the pipeline falls back to `'srgb'` and reports that
+   * on `CompressionResult.colorSpace`.
+   */
+  colorSpace?: ColorSpace;
+  /**
+   * v1.6.0: CSS background color drawn behind transparent pixels when the
+   * output format has no alpha channel (JPEG only). Default: undefined.
+   * Invalid CSS colors throw `CompressionError('INVALID_OPTIONS')`.
+   */
+  backgroundColor?: string;
+  /**
+   * v1.6.0: behaviour for animated images (GIF87a/89a, WebP, APNG).
+   * Default: `'first-frame'` (unchanged v1.5.x behaviour, no detection cost).
+   * Animated AVIF is not detected in v1.6.0.
+   */
+  animatedHandling?: AnimatedHandling;
   /**
    * Skip compression if the input file is already small enough AND already
    * in the target format. The original file is returned as-is (no decode,
@@ -341,6 +381,11 @@ export interface CompressionResult {
    * run (e.g. the first encode already fit the budget).
    */
   outputScale?: number;
+  /**
+   * v1.6.0: the color space the output was actually produced in. `undefined`
+   * for `passthrough` and `server-fallback` results (nothing was decoded).
+   */
+  colorSpace?: ColorSpace;
 }
 
 export interface DeviceCapabilities {
@@ -360,6 +405,12 @@ export interface DeviceCapabilities {
   hasCanvas2D: boolean;
   /** Native HEIC decode supported via ImageDecoder */
   supportsHEIC: boolean;
+  /**
+   * v1.6.0 (optional): this realm really creates a display-p3 2D canvas
+   * context (main-thread probe). Optional so existing object literals and
+   * mocks keep compiling.
+   */
+  displayP3?: boolean;
   /** Number of logical CPU cores (navigator.hardwareConcurrency) */
   hardwareConcurrency: number;
   /** Approximate device memory in GB (navigator.deviceMemory, 0 if unavailable) */
@@ -420,6 +471,11 @@ export interface ImageWorkerApi {
     targetMet?: boolean;
     outputQuality?: number;
     outputScale?: number;
+    /**
+     * v1.6.0: the color space the Worker actually encoded in (probed inside
+     * the Worker realm — it can differ from the main thread).
+     */
+    colorSpace: ColorSpace;
   }>;
 
   /**
@@ -473,6 +529,8 @@ export type CompressionErrorCode =
   /** File is too large for the current device/browser, or over the caller's
    *  `maxPixels` budget (v1.5.0: declared width × height too large) */
   | 'FILE_TOO_LARGE'
+  /** v1.6.0: input is an animated image and `animatedHandling: 'error'` */
+  | 'ANIMATED_IMAGE'
   /** Catch-all for unexpected errors */
   | 'UNKNOWN';
 
@@ -531,6 +589,32 @@ export class CompressionError extends Error {
     }
   }
 }
+
+/**
+ * v1.6.0: per-file outcome of `compressAllSettled()` — one entry per input,
+ * same order as the input array.
+ *
+ * - `ok: true` means `compress()` did not throw. It does NOT always mean the
+ *   image was re-encoded — check `result.path` (`'server-fallback'` / `'passthrough'`).
+ * - `degraded: true` when `result.path === 'server-fallback'` (the cascade gave
+ *   up and returned the original bytes for server-side processing).
+ * - `input` holds a strong reference to the File/Blob; release the array after
+ *   handling it in large batches.
+ */
+export type BatchItemResult =
+  | {
+      readonly ok: true;
+      readonly index: number;
+      readonly input: File | Blob;
+      readonly result: CompressionResult;
+      readonly degraded: boolean;
+    }
+  | {
+      readonly ok: false;
+      readonly index: number;
+      readonly input: File | Blob;
+      readonly error: CompressionError;
+    };
 
 /**
  * Type guard for emissions from `compress$()` stream.

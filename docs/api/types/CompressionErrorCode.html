@@ -10,7 +10,7 @@
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
 <li><a href="" aria-current="page">CompressionErrorCode</a></li></ul>
 <h1>Type Alias CompressionErrorCode</h1></div>
-<div class="tsd-signature"><span class="tsd-kind-type-alias">CompressionErrorCode</span><span class="tsd-signature-symbol">:</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;HEIC_UNSUPPORTED&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;WORKER_INIT_FAILED&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;ALL_PATHS_FAILED&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;ABORTED&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;INVALID_FILE&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;INVALID_OPTIONS&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;FILE_TOO_LARGE&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;UNKNOWN&quot;</span></div>
+<div class="tsd-signature"><span class="tsd-kind-type-alias">CompressionErrorCode</span><span class="tsd-signature-symbol">:</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;HEIC_UNSUPPORTED&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;WORKER_INIT_FAILED&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;ALL_PATHS_FAILED&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;ABORTED&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;INVALID_FILE&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;INVALID_OPTIONS&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;FILE_TOO_LARGE&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;ANIMATED_IMAGE&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;UNKNOWN&quot;</span></div>
 <div class="tsd-comment tsd-typography"><p>Stable, machine-readable error codes returned with <code>CompressionError</code>.
 Use these for programmatic handling (e.g. show user a specific message,
 trigger a retry, or fall back to a different upload strategy).</p>
@@ -40,11 +40,14 @@ trigger a retry, or fall back to a different upload strategy).</p>
 <div class="tsd-comment tsd-typography"><p>File is too large for the current device/browser, or over the caller's
 <code>maxPixels</code> budget (v1.5.0: declared width × height too large)</p>
 </div></li>
+<li><span class="tsd-signature-type">&quot;ANIMATED_IMAGE&quot;</span>
+<div class="tsd-comment tsd-typography"><p>v1.6.0: input is an animated image and <code>animatedHandling: 'error'</code></p>
+</div></li>
 <li><span class="tsd-signature-type">&quot;UNKNOWN&quot;</span>
 <div class="tsd-comment tsd-typography"><p>Catch-all for unexpected errors</p>
 </div></li></ul></div><aside class="tsd-sources">
 <ul>
-<li>Defined in src/types.ts:460</li></ul></aside></div>
+<li>Defined in <a href="https://github.com/gkzlabs/image-compression/blob/main/src/types.ts#L516">src/types.ts:516</a></li></ul></aside></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

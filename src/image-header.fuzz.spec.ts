@@ -22,7 +22,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { fc, test } from '@fast-check/vitest';
-import { readImageDimensions } from './image-header';
+import { isAnimatedImageBytes, readImageDimensions } from './image-header';
 
 /** 64 KB — the documented caller window (see `maxPixels` in service.ts). */
 const CALLER_WINDOW = 64 * 1024;
@@ -102,6 +102,56 @@ describe('readImageDimensions() — fuzzing', () => {
         expectSaneDimensions(out, cut);
         expect(out.type).toBe('gif');
       }
+    },
+  );
+});
+
+/**
+ * v1.6.0 — `isAnimatedImageBytes()` parses attacker-controlled chunk headers
+ * (GIF blocks, WebP/PNG chunk sizes) before any decoding. Contract: never
+ * throws, always returns boolean|null, and complete buffers never return null.
+ */
+const ANIM_SIGNATURES = [
+  new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]),
+  new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x37, 0x61]),
+  new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]),
+  new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+];
+
+describe('isAnimatedImageBytes() — fuzzing', () => {
+  test.prop([fc.uint8Array({ maxLength: 4096 }), fc.boolean()], { numRuns: 500 })(
+    'never throws and respects the complete/prefix contract',
+    (bytes, complete) => {
+      const out = isAnimatedImageBytes(bytes, complete);
+      if (complete) expect(typeof out).toBe('boolean');
+      else expect(out === null || typeof out === 'boolean').toBe(true);
+    },
+  );
+
+  test.prop([fc.constantFrom(...ANIM_SIGNATURES), fc.uint8Array({ maxLength: 2048 })], { numRuns: 500 })(
+    'survives valid signatures followed by arbitrary payloads',
+    (sig, tail) => {
+      const combined = new Uint8Array(sig.length + tail.length);
+      combined.set(sig, 0);
+      combined.set(tail, sig.length);
+      expect(typeof isAnimatedImageBytes(combined, true)).toBe('boolean');
+    },
+  );
+
+  test.prop(
+    [fc.integer({ min: 0, max: 0xffffffff }), fc.uint8Array({ maxLength: 64 })],
+    { numRuns: 300 },
+  )(
+    'terminates cleanly on malicious 32-bit WebP chunk sizes',
+    (chunkSize, trailing) => {
+      const buf = new Uint8Array(20 + trailing.length);
+      const view = new DataView(buf.buffer);
+      buf.set([0x52, 0x49, 0x46, 0x46], 0);
+      buf.set([0x57, 0x45, 0x42, 0x50], 8);
+      buf.set([0x4a, 0x55, 0x4e, 0x4b], 12); // JUNK
+      view.setUint32(16, chunkSize, true);
+      buf.set(trailing, 20);
+      expect(typeof isAnimatedImageBytes(buf, true)).toBe('boolean');
     },
   );
 });

@@ -16,6 +16,8 @@ import {
   resizeOffscreen,
 } from './worker-helpers';
 import type { TargetSizeLadderOptions, TargetSizeLadderResult } from './target-size';
+import { decodeImageBitmap, resolveColorSpace } from './canvas-utils';
+import type { ColorSpace } from './types';
 
 /**
  * v1.4.0: shape the in-worker target-size ladder result as the worker's return
@@ -25,6 +27,7 @@ import type { TargetSizeLadderOptions, TargetSizeLadderResult } from './target-s
 function withLadderMeta(
   sized: TargetSizeLadderResult,
   mimeType: string,
+  colorSpace: ColorSpace,
 ): {
   blob: Blob;
   width: number;
@@ -33,6 +36,7 @@ function withLadderMeta(
   targetMet: boolean;
   outputScale: number;
   outputQuality?: number;
+  colorSpace: ColorSpace;
 } {
   return {
     blob: sized.blob,
@@ -42,6 +46,7 @@ function withLadderMeta(
     targetMet: sized.met,
     outputScale: sized.scale,
     ...(sized.quality !== undefined ? { outputQuality: sized.quality } : {}),
+    colorSpace,
   };
 }
 
@@ -103,6 +108,11 @@ const api: ImageWorkerApi = {
     // sharpening lossless pixels only costs CPU and bytes.
     const sharpenStrength = format === 'image/png' ? 0 : Math.max(0, sharpen);
 
+    // v1.6.0: resolve the color space INSIDE the Worker realm — OffscreenCanvas
+    // P3 support in a Worker can differ from the page's HTMLCanvasElement.
+    const actualColorSpace: ColorSpace = resolveColorSpace(options.colorSpace);
+    const backgroundColor = options.backgroundColor;
+
     // The service tags `options.__path` with the actual path being executed
     // (see executeWorkerPath in service.ts). Use it so worker progress events
     // are labeled correctly even on the offscreen-worker path — previously
@@ -131,7 +141,7 @@ const api: ImageWorkerApi = {
 
     if (isHEIC) {
       emit('decoding', 20);
-      const heicBitmap = await decodeHeicBitmap(file, options.__heic2anyUrl);
+      const heicBitmap = await decodeHeicBitmap(file, options.__heic2anyUrl, actualColorSpace);
       if (heicBitmap) {
         bitmap = heicBitmap;
         width = heicBitmap.width;
@@ -160,7 +170,7 @@ const api: ImageWorkerApi = {
       if (hasManualTransform) {
         // Full-size decode; the transform helper resolves resize+rotate+mirror
         // in a single draw, so we DON'T pre-resize here.
-        const pbm = await createImageBitmap(file);
+        const pbm = await decodeImageBitmap(file, actualColorSpace);
         bitmap = pbm;
         // EXIF auto-rotation — skipped when caller provided a manual rotate
         // (including `rotate: 0`, which means "disable EXIF"). readExifOrientation
@@ -168,7 +178,7 @@ const api: ImageWorkerApi = {
         if (options.rotate === undefined) {
           const orientation = await readExifOrientation(file);
           if (orientation !== 1) {
-            const rotated = applyExifOrientation(bitmap, orientation);
+            const rotated = applyExifOrientation(bitmap, orientation, actualColorSpace);
             bitmap.close();
             bitmap = rotated.bitmap;
           }
@@ -183,6 +193,8 @@ const api: ImageWorkerApi = {
           keepAspectRatio: options.keepAspectRatio,
           // v1.3.3: sharpening is applied to the transformed pixels in-worker.
           sharpen: sharpenStrength,
+          colorSpace: actualColorSpace,
+          backgroundColor,
         });
         // v1.3.0: run the target-size ladder in-worker when requested so the
         // maxSizeMB re-encode doesn't block the main thread.
@@ -199,23 +211,41 @@ const api: ImageWorkerApi = {
             // and rotate/mirror was silently lost (dimensions stayed "portrait"
             // because they came from the transform, so only pixel checks caught
             // it). Same draw math as encodeOffscreenWithTransforms above.
-            { rotate: options.rotate ?? 0, mirror: options.mirror, sharpen: sharpenStrength },
+            {
+              rotate: options.rotate ?? 0,
+              mirror: options.mirror,
+              sharpen: sharpenStrength,
+              colorSpace: actualColorSpace,
+              backgroundColor,
+            },
             ladder,
           );
           bitmap.close();
           emit('encoding', 95);
           if (sized) {
-            return withLadderMeta(sized, format);
+            return withLadderMeta(sized, format, actualColorSpace);
           }
           // Ladder failed (no blob produced) — fall back to the transform result.
-          return { blob: out.blob, width: out.width, height: out.height, mimeType: format };
+          return {
+            blob: out.blob,
+            width: out.width,
+            height: out.height,
+            mimeType: format,
+            colorSpace: actualColorSpace,
+          };
         }
         bitmap.close();
         emit('encoding', 95);
-        return { blob: out.blob, width: out.width, height: out.height, mimeType: format };
+        return {
+          blob: out.blob,
+          width: out.width,
+          height: out.height,
+          mimeType: format,
+          colorSpace: actualColorSpace,
+        };
       }
 
-      const decoded = await resizeOffscreen(file, maxWidthOrHeight);
+      const decoded = await resizeOffscreen(file, maxWidthOrHeight, actualColorSpace);
       bitmap = decoded.bitmap;
       width = decoded.width;
       height = decoded.height;
@@ -227,7 +257,7 @@ const api: ImageWorkerApi = {
       // (orientation 6 = 90° CW is the most common case).
       const orientation = await readExifOrientation(file);
       if (orientation !== 1) {
-        const rotated = applyExifOrientation(bitmap, orientation);
+        const rotated = applyExifOrientation(bitmap, orientation, actualColorSpace);
         bitmap.close();
         bitmap = rotated.bitmap;
         width = rotated.width;
@@ -237,7 +267,14 @@ const api: ImageWorkerApi = {
     }
 
     // Encode
-    const blob = await encodeViaOffscreenCanvas(bitmap, format, quality, sharpenStrength);
+    const blob = await encodeViaOffscreenCanvas(
+      bitmap,
+      format,
+      quality,
+      sharpenStrength,
+      actualColorSpace,
+      backgroundColor,
+    );
     // v1.3.0: run the target-size ladder in-worker when requested so the
     // maxSizeMB re-encode doesn't block the main thread.
     if (maxSizeMB !== undefined && maxSizeMB > 0) {
@@ -248,21 +285,21 @@ const api: ImageWorkerApi = {
         maxSizeMB,
         width,
         height,
-        { sharpen: sharpenStrength },
+        { sharpen: sharpenStrength, colorSpace: actualColorSpace, backgroundColor },
         ladder,
       );
       bitmap.close();
       emit('encoding', 95);
       if (sized) {
-        return withLadderMeta(sized, format);
+        return withLadderMeta(sized, format, actualColorSpace);
       }
       // Ladder failed (no blob produced) — fall back to the plain encode.
-      return { blob, width, height, mimeType: format };
+      return { blob, width, height, mimeType: format, colorSpace: actualColorSpace };
     }
     bitmap.close();
     emit('encoding', 95);
 
-    return { blob, width, height, mimeType: format };
+    return { blob, width, height, mimeType: format, colorSpace: actualColorSpace };
   },
 
   async supportsHEIC() {

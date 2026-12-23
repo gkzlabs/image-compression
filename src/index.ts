@@ -35,6 +35,14 @@ export type { CompressStreamEvent, CompressAllStreamEvent, BatchProgress } from 
 export { toPictureSet } from './picture';
 export type { PictureSet, PictureSource } from './picture';
 
+// v1.6.0: stateless helpers (shared ImageCompression instance) + animated guard.
+export {
+  compressImage,
+  compressImagesSettled,
+  disposeSharedCompression,
+} from './stateless';
+export { isAnimatedImage, isAnimatedImageBytes } from './image-header';
+
 // Types
 export type {
   CompressionPath,
@@ -47,6 +55,9 @@ export type {
   DeviceCapabilities,
   ImageWorkerApi,
   CompressionErrorCode,
+  BatchItemResult,
+  AnimatedHandling,
+  ColorSpace,
 } from './types';
 
 // Error class

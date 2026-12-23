@@ -17,6 +17,9 @@
  * - Throw a `CompressionError('HEIC_UNSUPPORTED', ...)`
  */
 
+import { createCanvas2D, decodeImageBitmap } from './canvas-utils';
+import type { ColorSpace } from './types';
+
 /**
  * Hard ceiling for the runtime `heic2any` decoder (import AND decode).
  *
@@ -62,7 +65,10 @@ export function withDecoderTimeout<T>(work: Promise<T>, label: string, ms = deco
  * Exported for unit testing (see `heic-decode.spec.ts`). Used internally by
  * the `ImageCompression` class's HEIC pre-decode step.
  */
-export async function tryDecodeHEICLazy(file: File | Blob): Promise<Blob | null> {
+export async function tryDecodeHEICLazy(
+  file: File | Blob,
+  colorSpace: ColorSpace = 'srgb',
+): Promise<Blob | null> {
   // Path 1: Native ImageDecoder (iOS Safari, Chrome 94+ for some formats)
   if (typeof ImageDecoder !== 'undefined') {
     try {
@@ -73,9 +79,13 @@ export async function tryDecodeHEICLazy(file: File | Blob): Promise<Blob | null>
         const { image } = await decoder.decode();
         decoder.close();
         // VideoFrame -> ImageBitmap -> JPEG Blob
-        const bitmap = await createImageBitmap(image);
-        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-        const ctx = canvas.getContext('2d');
+        const bitmap = await decodeImageBitmap(image as unknown as ImageBitmapSource, colorSpace);
+        const { canvas: heicCanvas, ctx } = createCanvas2D(
+          bitmap.width,
+          bitmap.height,
+          colorSpace,
+        );
+        const canvas = heicCanvas as OffscreenCanvas;
         if (ctx) {
           ctx.drawImage(bitmap, 0, 0);
           const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.95 });

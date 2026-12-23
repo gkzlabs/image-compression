@@ -405,6 +405,51 @@ export function installSmokeApi() {
     },
 
     /**
+     * v1.6.0: backgroundColor fills transparent pixels for JPEG output, and a
+     * display-p3 request reports the color space actually used (falls back to
+     * srgb where the engine has no display-p3 canvas).
+     */
+    async v16Probe() {
+      const svc = new ImageCompression();
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 8;
+        canvas.height = 8;
+        // leave fully transparent
+        const transparent = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+        const file = new File([transparent], 'alpha.png', { type: 'image/png' });
+        const bg = await svc.compress(file, {
+          forcePath: 'canvas-main',
+          format: 'image/jpeg',
+          backgroundColor: '#ff0000',
+          quality: 0.95,
+        });
+        const bmp = await createImageBitmap(bg.blob);
+        const rc = document.createElement('canvas');
+        rc.width = bmp.width;
+        rc.height = bmp.height;
+        const rctx = rc.getContext('2d');
+        rctx.drawImage(bmp, 0, 0);
+        const cornerPixel = Array.from(rctx.getImageData(0, 0, 1, 1).data);
+        const p3 = await svc.compress(file, {
+          forcePath: 'canvas-main',
+          format: 'image/jpeg',
+          colorSpace: 'display-p3',
+          quality: 0.9,
+        });
+        return {
+          ok: cornerPixel[0] > 200 && cornerPixel[1] < 60 && cornerPixel[2] < 60 && bg.mimeType === 'image/jpeg',
+          cornerPixel,
+          p3Reported: p3.colorSpace,
+        };
+      } catch (err) {
+        return { ok: false, message: err instanceof Error ? err.message : String(err) };
+      } finally {
+        svc.dispose();
+      }
+    },
+
+    /**
      * v1.3.3: sharpen runs in the Worker — browser-side evidence.
      *
      * Compresses the same synthetic step-edge image twice (sharpen 0 vs N) with a
