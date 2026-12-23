@@ -67,6 +67,29 @@ import { tryDecodeHEICLazy } from './heic';
 export { tryDecodeHEICLazy } from './heic';
 
 /**
+ * v1.6.1: module-level capability caches. Every `new ImageCompression()` used to
+ * re-run `detectCapabilities()` and spawn its own probe Worker, so apps creating
+ * instances per component/framework lifecycle paid that cost repeatedly. The
+ * environment does not change within a page, so one probe is shared by all
+ * instances. `resetCapabilitiesCache()` is an internal test hook (not exported
+ * from the package index).
+ */
+export interface WorkerCapabilityProbeResult {
+  hasOffscreenCanvas: boolean;
+  hasWebCodecs: boolean;
+  hasCreateImageBitmap: boolean;
+  roundtripOk: boolean;
+}
+let sharedDetectCapabilities: Promise<DeviceCapabilities> | null = null;
+let sharedWorkerCapabilitiesProbe: Promise<WorkerCapabilityProbeResult | null> | null = null;
+
+/** v1.6.1 internal test hook: forget the shared capability probes. */
+export function resetCapabilitiesCache(): void {
+  sharedDetectCapabilities = null;
+  sharedWorkerCapabilitiesProbe = null;
+}
+
+/**
  * v1.6.0: batch concurrency resolution for `compressAllSettled()` — mirrors
  * `compressAll()` semantics (default 2; `0`/negative = unlimited) while also
  * clamping NaN and the (0, 1) interval to 1 worker (a 0-worker pool would
@@ -238,7 +261,8 @@ export class ImageCompression {
   getCapabilities(): Promise<DeviceCapabilities> {
     if (this.capabilities) return Promise.resolve(this.capabilities);
     if (this.capabilitiesPromise) return this.capabilitiesPromise;
-    this.capabilitiesPromise = detectCapabilities()
+    if (!sharedDetectCapabilities) sharedDetectCapabilities = detectCapabilities();
+    this.capabilitiesPromise = sharedDetectCapabilities
       .then((caps) => {
         this.capabilities = caps;
         // Fire-and-forget worker probe — updates caps in the background.
@@ -284,6 +308,8 @@ export class ImageCompression {
       })
       .catch((err) => {
         console.warn('[ImageCompression] capability detection failed:', err);
+        // Do not keep a rejected detection cached — a later instance may retry.
+        sharedDetectCapabilities = null;
         // Return minimal low-tier capabilities
         const fallback: DeviceCapabilities = {
           hasWebCodecs: false,
@@ -421,12 +447,25 @@ export class ImageCompression {
    *    (Chrome "image source is detached", Firefox broken transferToImageBitmap,
    *    etc.). Used to auto-skip Worker paths in broken environments.
    */
-  private async probeWorkerCapabilities(): Promise<{
-    hasOffscreenCanvas: boolean;
-    hasWebCodecs: boolean;
-    hasCreateImageBitmap: boolean;
-    roundtripOk: boolean;
-  } | null> {
+  private probeWorkerCapabilities(): Promise<WorkerCapabilityProbeResult | null> {
+    if (!sharedWorkerCapabilitiesProbe) {
+      const pending = this.runWorkerCapabilityProbe();
+      sharedWorkerCapabilitiesProbe = pending;
+      // Never cache a null (timeout/failure) — let a later instance retry.
+      pending
+        .then((result) => {
+          if (result === null && sharedWorkerCapabilitiesProbe === pending) {
+            sharedWorkerCapabilitiesProbe = null;
+          }
+        })
+        .catch(() => {
+          if (sharedWorkerCapabilitiesProbe === pending) sharedWorkerCapabilitiesProbe = null;
+        });
+    }
+    return sharedWorkerCapabilitiesProbe;
+  }
+
+  private async runWorkerCapabilityProbe(): Promise<WorkerCapabilityProbeResult | null> {
     try {
       // Race the probe against a 1s timeout. If the worker probe hangs
       // (Comlink mis-config, broken worker URL, etc.) we just return null

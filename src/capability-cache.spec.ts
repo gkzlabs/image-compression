@@ -1,0 +1,124 @@
+/**
+ * v1.6.1 — module-level capability cache shared across ImageCompression instances.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { detect } = vi.hoisted(() => ({ detect: vi.fn() }));
+
+vi.mock('./capabilities', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./capabilities')>();
+  return { ...actual, detectCapabilities: detect };
+});
+
+import { ImageCompression, resetCapabilitiesCache } from './service';
+import type { DeviceCapabilities } from './types';
+
+const baseCaps: DeviceCapabilities = {
+  hasWebCodecs: false,
+  hasImageDecoder: false,
+  hasVideoEncoder: false,
+  hasOffscreenCanvas: false,
+  hasWorker: false,
+  hasCreateImageBitmap: false,
+  hasCanvas2D: true,
+  supportsHEIC: false,
+  hardwareConcurrency: 4,
+  deviceMemory: 0,
+  saveData: false,
+  effectiveType: '4g',
+  tier: 'low',
+};
+
+beforeEach(() => {
+  resetCapabilitiesCache();
+  detect.mockReset();
+  detect.mockResolvedValue({ ...baseCaps });
+});
+
+afterEach(() => {
+  resetCapabilitiesCache();
+  vi.restoreAllMocks();
+});
+
+describe('module-level capability cache (v1.6.1)', () => {
+  it('shares detectCapabilities() across ImageCompression instances', async () => {
+    const a = new ImageCompression();
+    const b = new ImageCompression();
+    const [ca, cb] = await Promise.all([a.getCapabilities(), b.getCapabilities()]);
+    expect(detect).toHaveBeenCalledTimes(1);
+    expect(ca.tier).toBe('low');
+    expect(cb.tier).toBe('low');
+    a.dispose();
+    b.dispose();
+  });
+
+  it('runs the worker capability probe once across instances', async () => {
+    const probe = {
+      getWorkerCapabilities: vi.fn().mockResolvedValue({
+        hasOffscreenCanvas: true,
+        hasWebCodecs: true,
+        hasCreateImageBitmap: true,
+      }),
+      probeWorkerPath: vi.fn().mockResolvedValue(true),
+    };
+    const getWorker = vi
+      .spyOn(ImageCompression.prototype as unknown as { getWorker: () => Promise<unknown> }, 'getWorker')
+      .mockResolvedValue(probe);
+
+    const a = new ImageCompression();
+    const b = new ImageCompression();
+    const first = await (
+      a as unknown as { probeWorkerCapabilities: () => Promise<unknown> }
+    ).probeWorkerCapabilities();
+    const second = await (
+      b as unknown as { probeWorkerCapabilities: () => Promise<unknown> }
+    ).probeWorkerCapabilities();
+
+    expect(first).toEqual({
+      hasOffscreenCanvas: true,
+      hasWebCodecs: true,
+      hasCreateImageBitmap: true,
+      roundtripOk: true,
+    });
+    expect(second).toEqual(first);
+    expect(getWorker).toHaveBeenCalledTimes(1);
+    expect(probe.getWorkerCapabilities).toHaveBeenCalledTimes(1);
+    expect(probe.probeWorkerPath).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not cache a null worker probe — later calls retry', async () => {
+    const getWorker = vi
+      .spyOn(ImageCompression.prototype as unknown as { getWorker: () => Promise<unknown> }, 'getWorker')
+      .mockResolvedValue(null);
+    const a = new ImageCompression();
+    const b = new ImageCompression();
+    await expect(
+      (a as unknown as { probeWorkerCapabilities: () => Promise<unknown> }).probeWorkerCapabilities(),
+    ).resolves.toBeNull();
+    await expect(
+      (b as unknown as { probeWorkerCapabilities: () => Promise<unknown> }).probeWorkerCapabilities(),
+    ).resolves.toBeNull();
+    expect(getWorker).toHaveBeenCalledTimes(2);
+  });
+
+  it('resetCapabilitiesCache() forces a fresh detect on the next instance', async () => {
+    const a = new ImageCompression();
+    await a.getCapabilities();
+    resetCapabilitiesCache();
+    const b = new ImageCompression();
+    await b.getCapabilities();
+    expect(detect).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not keep a rejected detection cached', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    detect.mockRejectedValueOnce(new Error('boom'));
+    const a = new ImageCompression();
+    const caps = await a.getCapabilities();
+    expect(caps.tier).toBe('low');
+    const b = new ImageCompression();
+    await b.getCapabilities();
+    expect(detect).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+});
