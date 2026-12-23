@@ -65,7 +65,7 @@ export { resolveWorker, workerFallbackUrl };
 // ============================================================================
 // HEIC pre-decode extracted to ./heic (re-exported here for backwards compat)
 // ============================================================================
-import { tryDecodeHEICLazy } from './heic';
+import { tryDecodeHEICInternal } from './heic';
 export { tryDecodeHEICLazy } from './heic';
 
 /**
@@ -627,10 +627,27 @@ export class ImageCompression {
         );
       }
     }
-    /** v1.3.3: true once the HEIC file has been decoded on the main thread.
-     *  When the Worker owns HEIC decoding this stays false until/unless the
-     *  Worker fails, at which point the cascade catch decodes here instead. */
-    let heicPreDecoded = false;
+    /**
+     * v1.6.3: a HEIC decoded on the main thread natively is kept as an
+     * ImageBitmap (no intermediate JPEG 0.95 encode). It is handed to whichever
+     * path runs next: the Worker via a zero-copy transfer through rpc.ts, or
+     * `executeCanvasMainPath` directly. `heicDecodedViaBlob` is the heic2any
+     * WASM fallback, which already yields a JPEG Blob (`file` is replaced).
+     */
+    let preDecodedBitmap: ImageBitmap | null = null;
+    let heicDecodedViaBlob = false;
+    const decodeHeicOnMain = async (): Promise<boolean> => {
+      const decoded = await tryDecodeHEICInternal(file, { colorSpace: actualColorSpace });
+      if (!decoded) return false;
+      if (decoded.kind === 'bitmap') {
+        preDecodedBitmap?.close();
+        preDecodedBitmap = decoded.bitmap;
+      } else {
+        file = decoded.blob;
+        heicDecodedViaBlob = true;
+      }
+      return true;
+    };
 
     // Smart pass-through: skip compression if file is already small + correct format.
     // Saves CPU/RAM and preserves EXIF (no decode/re-encode).
@@ -720,11 +737,9 @@ export class ImageCompression {
         });
       } else {
         emit({ stage: 'decoding', percent: 10, message: 'Decoding HEIC (may load WASM decoder)...' });
-        const decoded = await tryDecodeHEICLazy(file, actualColorSpace);
+        const decoded = await decodeHeicOnMain();
         this.checkAborted(options.signal);
         if (decoded) {
-          file = decoded;
-          heicPreDecoded = true;
           emit({ stage: 'decoding', percent: 20, message: 'HEIC decoded, continuing cascade' });
         } else if (options.forcePath) {
           // Caller asked for a specific path; respect that and fail loudly
@@ -742,15 +757,23 @@ export class ImageCompression {
 
     // forcePath: skip cascade, try only the specified path
     if (options.forcePath !== undefined) {
-      return await this.executeForcedPath(
-        options.forcePath,
-        file,
-        options,
-        caps,
-        start,
-        originalSize,
-        emit,
-      );
+      const forcedBitmap = preDecodedBitmap;
+      preDecodedBitmap = null;
+      try {
+        return await this.executeForcedPath(
+          options.forcePath,
+          file,
+          options,
+          caps,
+          start,
+          originalSize,
+          emit,
+          forcedBitmap,
+        );
+      } finally {
+        // Idempotent; the path consumed (closed or transferred) the bitmap.
+        (forcedBitmap as ImageBitmap | null)?.close();
+      }
     }
 
     // Try paths in cascade order
@@ -771,7 +794,12 @@ export class ImageCompression {
       const attempt = i + 1;
       try {
         emit({ stage: 'decoding', percent: 20, path, attempt, message: `Trying ${path} (attempt ${attempt})` });
-        const result = await this.executePath(path, file, options, caps);
+        // v1.6.3: hand ownership of any pre-decoded HEIC bitmap to this attempt
+        // (worker transfer detaches it / canvas-main closes it). Cleared here so
+        // a failed attempt can never reuse a detached bitmap on the next path.
+        const attemptBitmap = preDecodedBitmap;
+        preDecodedBitmap = null;
+        const result = await this.executePath(path, file, options, caps, attemptBitmap);
         this.checkAborted(options.signal);
         if (result) {
           // Stage 1 done. v0.10.9: chain compress-then-transform for
@@ -822,15 +850,13 @@ export class ImageCompression {
       } catch (err) {
         const errMsg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
         console.warn(`[ImageCompression] path ${path} failed:`, err);
-        // v1.3.3: the Worker owns HEIC decoding on Worker-capable devices. If it
-        // could not decode (no native codec and no decoder module), the
-        // remaining cascade paths need a decodable image — decode on the main
-        // thread once before the next attempt instead of failing the cascade.
-        if (this.isHEICFile(file) && !heicPreDecoded) {
-          const decoded = await tryDecodeHEICLazy(file, actualColorSpace);
+        // v1.6.3: the remaining cascade paths need a decodable image. Decode on
+        // the main thread again (a transferred bitmap is detached, so it can
+        // never be reused after the Worker attempt) and hand the fresh bitmap
+        // to the next path instead of failing the cascade.
+        if (this.isHEICFile(file) && !heicDecodedViaBlob) {
+          const decoded = await decodeHeicOnMain();
           if (decoded) {
-            file = decoded;
-            heicPreDecoded = true;
             emit({
               stage: 'decoding',
               percent: 20,
@@ -856,6 +882,8 @@ export class ImageCompression {
     }
 
     // All paths failed — return original (server will process)
+    (preDecodedBitmap as ImageBitmap | null)?.close();
+    preDecodedBitmap = null;
     emit({ stage: 'error', percent: 100, path: 'server-fallback', message: 'All paths failed, using original' });
     return this.makeServerResult(file, caps.tier, start, originalSize, tried);
   }
@@ -1094,6 +1122,7 @@ export class ImageCompression {
     file: File | Blob,
     options: CompressionOptions,
     caps: DeviceCapabilities,
+    preDecodedBitmap?: ImageBitmap | null,
   ): Promise<Omit<CompressionResult, 'originalSize' | 'path' | 'durationMs' | 'tier' | 'file' | 'name'> | null> {
     // Tag the options with the actual path so the worker can include it
     // in its progress events. Cleaner than passing a separate parameter.
@@ -1101,10 +1130,10 @@ export class ImageCompression {
     switch (path) {
       case 'webcodecs-worker':
       case 'offscreen-worker':
-        return this.executeWorkerPath(file, optionsWithPath, path);
+        return this.executeWorkerPath(file, optionsWithPath, path, preDecodedBitmap ?? undefined);
 
       case 'canvas-main':
-        return this.executeCanvasMainPath(file, options, caps);
+        return this.executeCanvasMainPath(file, options, caps, preDecodedBitmap ?? null);
 
       case 'server-fallback':
         return null; // handled by caller
@@ -1121,6 +1150,7 @@ export class ImageCompression {
     file: File | Blob,
     options: CompressionOptions,
     path: CompressionPath,
+    preDecodedBitmap?: ImageBitmap,
   ): Promise<Omit<CompressionResult, 'originalSize' | 'path' | 'durationMs' | 'tier' | 'file' | 'name'> | null> {
     // v0.11.0: rpcWrap() serializes function args to CallbackRefs automatically,
     // so onProgress is passed as a plain top-level function arg (it travels
@@ -1152,14 +1182,22 @@ export class ImageCompression {
       onProgress?.({ stage: 'loading-worker', percent: 10, path, message: `Loading worker (${path})...` });
     }
     const worker = await this.getWorker();
-    if (!worker) return null;
+    if (!worker) {
+      // Ownership of the pre-decoded bitmap moved to this call — release it.
+      preDecodedBitmap?.close();
+      return null;
+    }
     // Pause the idle-shutdown timer while the worker is busy: the timer is
     // armed at getWorker() time, so a call longer than the idle timeout would
     // otherwise have its own worker terminated mid-flight.
     this.suspendWorkerIdleTimer();
     try {
+      // v1.6.3: a pre-decoded HEIC bitmap travels as the 4th argument; rpc.ts
+      // puts it in the postMessage transfer list (zero-copy, detaches here).
       const { blob, width, height, mimeType, targetMet, outputQuality, outputScale, colorSpace } =
-        await worker.compress(file, workerOptions, onProgress);
+        preDecodedBitmap
+          ? await worker.compress(file, workerOptions, onProgress, preDecodedBitmap)
+          : await worker.compress(file, workerOptions, onProgress);
       return {
         blob,
         compressedSize: blob.size,
@@ -1185,6 +1223,7 @@ export class ImageCompression {
     file: File | Blob,
     options: CompressionOptions,
     caps: DeviceCapabilities,
+    preDecodedBitmap?: ImageBitmap | null,
   ): Promise<Omit<CompressionResult, 'originalSize' | 'path' | 'durationMs' | 'tier' | 'file' | 'name'> | null> {
     const {
       maxWidthOrHeight = 2048,
@@ -1202,9 +1241,14 @@ export class ImageCompression {
     const colorSpace = resolveColorSpace(options.colorSpace);
     const backgroundColor = options.backgroundColor;
 
+    // v1.6.3: a HEIC already decoded on the main thread (native ImageDecoder)
+    // is handed in as an ImageBitmap — skip the decode step entirely (it was
+    // already oriented by the decoder; EXIF auto-rotation is skipped below).
+    const decodedByHeicPath = preDecodedBitmap !== undefined && preDecodedBitmap !== null;
+
     // Try createImageBitmap first (HW decode)
-    let bitmap: ImageBitmap | null = null;
-    if (caps.hasCreateImageBitmap) {
+    let bitmap: ImageBitmap | null = preDecodedBitmap ?? null;
+    if (!bitmap && caps.hasCreateImageBitmap) {
       try {
         bitmap = await decodeImageBitmap(file, colorSpace);
       } catch {
@@ -1232,13 +1276,15 @@ export class ImageCompression {
       throw new Error('Failed to decode image for canvas-main path');
     }
 
+    try {
     onProgress?.({ stage: 'decoding', percent: 30, path: 'canvas-main', message: 'Decoding image...' });
 
     let outWidth = bitmap.width;
     let outHeight = bitmap.height;
 
-    // EXIF auto-rotation (if not overridden by manual rotate)
-    if (rotate === undefined) {
+    // EXIF auto-rotation (if not overridden by manual rotate). v1.6.3: a HEIC
+    // bitmap decoded natively already has irot/imir applied — don't rotate twice.
+    if (rotate === undefined && !decodedByHeicPath) {
       const { readExifOrientation, applyExifOrientation } = await import('./worker-helpers');
       const orientation = await readExifOrientation(file);
       if (orientation !== 1) {
@@ -1367,6 +1413,7 @@ export class ImageCompression {
       ctx.drawImage(encodeSource, 0, 0);
     }
     bitmap.close();
+    bitmap = null;
 
     const blob = await new Promise<Blob | null>((resolve) => {
       canvas.toBlob((b) => resolve(b), format, quality);
@@ -1381,6 +1428,12 @@ export class ImageCompression {
       mimeType: format,
       colorSpace,
     };
+    } finally {
+      // v1.6.3: always release the working bitmap (pre-decoded HEIC handed to
+      // this path, or a locally decoded one). close() is idempotent; normal
+      // completion already cleared `bitmap` to null above.
+      bitmap?.close();
+    }
   }
 
   private loadImage(src: string, timeoutMs = 15_000): Promise<HTMLImageElement> {
@@ -1755,6 +1808,7 @@ export class ImageCompression {
     start: number,
     originalSize: number,
     emit: (p: CompressionProgress) => void,
+    preDecodedBitmap?: ImageBitmap | null,
   ): Promise<CompressionResult> {
     const KNOWN_PATHS: readonly CompressionPath[] = [
       'webcodecs-worker',
@@ -1792,7 +1846,7 @@ export class ImageCompression {
       message: `Forced path: ${forcedPath}`,
     });
     try {
-      const result = await this.executePath(forcedPath, file, options, caps);
+      const result = await this.executePath(forcedPath, file, options, caps, preDecodedBitmap);
       this.checkAborted(options.signal);
       if (result) {
         // v0.10.9: chain compress-then-transform (same as cascade path)

@@ -462,6 +462,12 @@ export interface ImageWorkerApi {
     file: File | Blob,
     options: CompressionOptions,
     onProgress?: (e: CompressionProgress) => void,
+    /**
+     * v1.6.3: optional pre-decoded HEIC bitmap (decoded on the main thread or
+     * forwarded for a retry). Transferred zero-copy by rpc.ts; ownership moves
+     * to the Worker, which closes it before returning.
+     */
+    preDecodedBitmap?: ImageBitmap,
   ): Promise<{
     blob: Blob;
     width: number;

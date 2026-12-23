@@ -136,6 +136,171 @@ function dimLadderFor(
   return scales;
 }
 
+/** v1.6.3: empirical log-linear slope for JPEG/WebP (halving bytes ≈ −0.30q). */
+export const DEFAULT_LOG_SLOPE = 2.3;
+/** Guardrail: bracketed secant moves at least 15% and at most 85% of the bracket. */
+export const SECANT_CLAMP_MIN = 0.15;
+export const SECANT_CLAMP_MAX = 0.85;
+/** Stop optimizing once a fitting probe uses at least 95% of targetBytes. */
+export const EARLY_EXIT_FILL_RATIO = 0.95;
+/** Bracket narrower than this is not worth another encode. */
+export const QUALITY_EPSILON = 0.02;
+
+/** A probed quality with its encoded result. */
+export interface QualityProbePoint {
+  q: number;
+  bytes: number;
+  blob: Blob;
+}
+
+/**
+ * v1.6.3 — Estimate the next quality to probe inside [lo, hi].
+ *
+ * 1. Both bracket points available → log-linear secant in ln(bytes), clamped
+ *    to [0.15, 0.85] so every round narrows the bracket by ≥15% (never slower
+ *    than bisection). Invalid bracketing (non-monotonic / zero bytes) → mid.
+ * 2. Only the failing high point available → log-ratio first guess from the
+ *    empirical slope; lands at/below lo + 0.03 → jump directly to lo as a
+ *    fast-fail probe.
+ * 3. No usable point → bisection midpoint.
+ *
+ * Exported as @internal (not re-exported from index.ts) for direct unit tests.
+ */
+export function estimateNextQuality(
+  lo: number,
+  hi: number,
+  targetBytes: number,
+  loPoint?: { q: number; bytes: number },
+  hiPoint?: { q: number; bytes: number },
+): number {
+  const mid = (lo + hi) / 2;
+
+  if (loPoint && hiPoint) {
+    if (
+      loPoint.bytes > 0 &&
+      hiPoint.bytes > loPoint.bytes &&
+      targetBytes > loPoint.bytes &&
+      targetBytes < hiPoint.bytes
+    ) {
+      const lnTarget = Math.log(targetBytes);
+      const lnLo = Math.log(loPoint.bytes);
+      const lnHi = Math.log(hiPoint.bytes);
+      const rawT = (lnTarget - lnLo) / (lnHi - lnLo);
+      if (Number.isFinite(rawT)) {
+        const t = Math.min(SECANT_CLAMP_MAX, Math.max(SECANT_CLAMP_MIN, rawT));
+        return lo + t * (hi - lo);
+      }
+    }
+    return mid;
+  }
+
+  if (hiPoint && hiPoint.bytes > 0 && targetBytes > 0 && hiPoint.bytes > targetBytes) {
+    const delta = Math.log(targetBytes / hiPoint.bytes) / DEFAULT_LOG_SLOPE;
+    const guess = hiPoint.q + delta;
+    if (guess <= lo + 0.03) return lo;
+    return Math.min(hi - QUALITY_EPSILON, Math.max(lo, guess));
+  }
+
+  return mid;
+}
+
+/**
+ * Search-internal proposal: same log-linear secant as estimateNextQuality but
+ * WITHOUT the 0.15/0.85 clamp when both bracket points are valid. A target
+ * close to the fitting probe (rawT ≈ 0.05) would otherwise be clamped into a
+ * coarse jump that overshoots and wastes the remaining probes; the raw secant
+ * lands on the near-target quality in one round. Still bounded by maxProbes
+ * and never leaves (lo, hi).
+ */
+function proposeSearchQuality(
+  lo: number,
+  hi: number,
+  targetBytes: number,
+  loPoint?: QualityProbePoint,
+  hiPoint?: QualityProbePoint,
+): number {
+  if (
+    loPoint &&
+    hiPoint &&
+    loPoint.bytes > 0 &&
+    hiPoint.bytes > loPoint.bytes &&
+    targetBytes > loPoint.bytes &&
+    targetBytes < hiPoint.bytes
+  ) {
+    const rawT =
+      (Math.log(targetBytes) - Math.log(loPoint.bytes)) /
+      (Math.log(hiPoint.bytes) - Math.log(loPoint.bytes));
+    if (Number.isFinite(rawT) && rawT > 0.02 && rawT < 0.98) {
+      const q = lo + rawT * (hi - lo);
+      if (q > lo && q < hi) return q;
+    }
+  }
+  return estimateNextQuality(lo, hi, targetBytes, loPoint, hiPoint);
+}
+
+/**
+ * v1.6.3 — Find the highest quality in [minQ, baseQ] whose encode fits
+ * `targetBytes`, using log-ratio first guess → bracketed log-linear secant →
+ * early-exit band (≥95% fill). At most `maxProbes` encodes (default 6,
+ * including the base-quality probe; the previous binary search spent up to 8).
+ *
+ * Returns null when no fitting quality exists at this dimension (caller then
+ * moves to the next dimension step). Exported as @internal for unit tests.
+ */
+export async function searchQualityAtDimension(
+  encode: (q: number) => Promise<Blob | null>,
+  targetBytes: number,
+  minQ: number,
+  baseQ: number,
+  maxProbes = 6,
+): Promise<QualityProbePoint | null> {
+  const baseBlob = await encode(baseQ);
+  if (!baseBlob) return null;
+  if (baseBlob.size <= targetBytes) {
+    return { q: baseQ, bytes: baseBlob.size, blob: baseBlob };
+  }
+
+  let lo = minQ;
+  let hi = baseQ;
+  let loPoint: QualityProbePoint | undefined;
+  let hiPoint: QualityProbePoint = { q: baseQ, bytes: baseBlob.size, blob: baseBlob };
+  let best: QualityProbePoint | null = null;
+
+  for (let step = 1; step < maxProbes; step++) {
+    if (hi - lo < QUALITY_EPSILON) break;
+
+    // If nothing has fit by the final allowed probe, guarantee one last
+    // check at the floor (mirrors the old binary-search floor probe) — most
+    // encoders that can fit this dimension at all fit at minQ.
+    const isLast = step === maxProbes - 1;
+    const q =
+      isLast && best === null
+        ? minQ
+        : isLast
+          ? // Final probe: bisection is the safest way to land inside the
+            // remaining bracket when the secant kept overshooting a steep
+            // encoder curve (e.g. JPEG quality near the low end).
+            (lo + hi) / 2
+          : proposeSearchQuality(lo, hi, targetBytes, loPoint, hiPoint);
+    const blob = await encode(q);
+    if (!blob) break;
+    const point: QualityProbePoint = { q, bytes: blob.size, blob };
+
+    if (point.bytes <= targetBytes) {
+      if (!best || point.q > best.q) best = point;
+      lo = q;
+      loPoint = point;
+      if (point.bytes >= targetBytes * EARLY_EXIT_FILL_RATIO) break;
+    } else {
+      if (q <= minQ + 1e-6) return null;
+      hi = q;
+      hiPoint = point;
+    }
+  }
+
+  return best;
+}
+
 export async function shrinkToTargetSize(
   source: ImageBitmap,
   sourceW: number,
@@ -198,47 +363,45 @@ export async function shrinkToTargetSize(
       continue;
     }
 
-    // Binary search quality in [lo, baseQuality]: find the max q ≤ target.
-    // Probe the CALLER's quality first — if it already fits that IS the max
-    // usable quality (single-encode best case, like the fixed ladder).
-    let lo = floor;
-    let hi = baseQuality;
-    const highBlob = await run(w, h, hi);
-    if (highBlob && highBlob.size <= targetBytes) {
-      return { blob: highBlob, width: w, height: h, quality: hi, scale: scaleOf(w), met: true };
+    // v1.6.3: log-ratio first guess → bracketed log-linear secant → early-exit
+    // band (≤6 probes incl. caller quality; old binary search spent up to 8).
+    let lowestFailed: { blob: Blob; q: number } | null = null;
+    const hit = await searchQualityAtDimension(
+      async (q) => {
+        const blob = await run(w, h, q);
+        if (blob && blob.size > targetBytes) {
+          if (!lowestFailed || blob.size < lowestFailed.blob.size) {
+            lowestFailed = { blob, q };
+          }
+        }
+        return blob;
+      },
+      targetBytes,
+      floor,
+      baseQuality,
+      6,
+    );
+
+    if (hit) {
+      // Highest fitting quality at this dim wins — the size ladder only steps
+      // down when NO quality fits here.
+      return {
+        blob: hit.blob,
+        width: w,
+        height: h,
+        quality: hit.q,
+        scale: scaleOf(w),
+        met: true,
+      };
     }
 
-    // Guard: if even q=lo doesn't fit, dims must shrink — record the smallest
-    // of this dim then move to the next dim scale.
-    const lowBlob = await run(w, h, lo);
-    if (!lowBlob || lowBlob.size > targetBytes) {
-      consider(lowBlob, w, h, lo);
-      continue;
+    // Guard: if even q=floor doesn't fit, dims must shrink — record the
+    // smallest failed probe from this dim then move to the next dim scale.
+    if (lowestFailed) {
+      const failed = lowestFailed as { blob: Blob; q: number };
+      consider(failed.blob, w, h, failed.q);
     }
-
-    let dimBest: { blob: Blob; q: number } = { blob: lowBlob, q: lo };
-    for (let i = 0; i < 6; i++) {
-      const q = Math.round(((lo + hi) / 2) * 100) / 100;
-      const blob = await run(w, h, q);
-      if (!blob) break;
-      if (blob.size <= targetBytes) {
-        dimBest = { blob, q }; // fits — try higher quality
-        lo = q + 0.01;
-      } else {
-        hi = q - 0.01; // too big — try lower
-      }
-      if (lo > hi) break;
-    }
-    // This dim produced something that fits → return the highest quality fit
-    // (the size ladder only steps down if NO quality fits at this dim).
-    return {
-      blob: dimBest.blob,
-      width: w,
-      height: h,
-      quality: dimBest.q,
-      scale: scaleOf(w),
-      met: true,
-    };
+    continue;
   }
 
   return best;

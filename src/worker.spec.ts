@@ -19,7 +19,7 @@
  * (`__path` labelling, transforms, `maxSizeMB`), its HEIC rejection path, and
  * its capability/probe methods — i.e. the whole file, not just the helpers.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 
 // Importing the module runs `expose(api)` against the globals (happy-dom `self`),
@@ -232,6 +232,52 @@ describe('worker entry: compress()', () => {
     expect(r.height).toBeGreaterThan(r.width);
     expect(dominant(await regionColor(r.blob, 'top'))).toBe('red');
     expect(dominant(await regionColor(r.blob, 'bottom'))).toBe('blue');
+  });
+
+  it('consumes a pre-decoded HEIC bitmap (4th arg) and skips HEIC decoding', async () => {
+    const canvas = new OffscreenCanvas(16, 12);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('no 2d context');
+    ctx.fillStyle = '#3366cc';
+    ctx.fillRect(0, 0, 16, 12);
+    const bitmap = canvas.transferToImageBitmap();
+    const closeSpy = vi.fn();
+    (bitmap as unknown as { close: () => void }).close = closeSpy;
+    const heic = new File([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])], 'photo.heic', {
+      type: 'image/heic',
+    });
+
+    const { ok, result } = await callWorker<CompressResult>('compress', [
+      heic,
+      { maxWidthOrHeight: 64, quality: 0.85 },
+      undefined,
+      bitmap,
+    ]);
+
+    // No ImageDecoder exists in this environment — success proves the
+    // transferred bitmap was used instead of decoding the HEIC again.
+    expect(ok).toBe(true);
+    expect(result!.width).toBe(16);
+    expect(result!.height).toBe(12);
+    expect(closeSpy).toHaveBeenCalled();
+  });
+
+  it('still closes the pre-decoded bitmap when compression throws', async () => {
+    const closeSpy = vi.fn();
+    const unusableBitmap = { width: 16, height: 16, close: closeSpy };
+    const heic = new File([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])], 'photo.heic', {
+      type: 'image/heic',
+    });
+
+    const { ok } = await callWorker('compress', [
+      heic,
+      {},
+      undefined,
+      unusableBitmap,
+    ]);
+
+    expect(ok).toBe(false);
+    expect(closeSpy).toHaveBeenCalled();
   });
 
   it('rejects HEIC it cannot decode instead of returning a broken blob', async () => {

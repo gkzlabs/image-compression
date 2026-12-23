@@ -82,7 +82,8 @@ const api: ImageWorkerApi = {
   // (file, options), so worker progress events were silently dropped.
   // The main thread strips onProgress from options (see service.ts
   // executeWorkerPath) and passes it as a top-level arg instead.
-  async compress(file, options, onProgressRef) {
+  async compress(file, options, onProgressRef, preDecodedBitmap?: ImageBitmap) {
+    try {
     const {
       maxWidthOrHeight = 2048,
       quality = 0.85,
@@ -141,17 +142,26 @@ const api: ImageWorkerApi = {
 
     if (isHEIC) {
       emit('decoding', 20);
-      const heicBitmap = await decodeHeicBitmap(file, options.__heic2anyUrl, actualColorSpace);
-      if (heicBitmap) {
-        bitmap = heicBitmap;
-        width = heicBitmap.width;
-        height = heicBitmap.height;
+      // v1.6.3: use the bitmap handed over by the main thread (transferred
+      // zero-copy through rpc.ts) instead of decoding the HEIC a second time.
+      if (preDecodedBitmap) {
+        bitmap = preDecodedBitmap;
+        width = preDecodedBitmap.width;
+        height = preDecodedBitmap.height;
         emit('resizing', 50);
       } else {
-        throw new Error(
-          'HEIC not supported in this browser. Set window.__IC_HEIC2ANY_URL to a decoder module ' +
-            '(it is forwarded to the Worker), or convert to JPEG first.',
-        );
+        const heicBitmap = await decodeHeicBitmap(file, options.__heic2anyUrl, actualColorSpace);
+        if (heicBitmap) {
+          bitmap = heicBitmap;
+          width = heicBitmap.width;
+          height = heicBitmap.height;
+          emit('resizing', 50);
+        } else {
+          throw new Error(
+            'HEIC not supported in this browser. Set window.__IC_HEIC2ANY_URL to a decoder module ' +
+              '(it is forwarded to the Worker), or convert to JPEG first.',
+          );
+        }
       }
     } else {
       emit('decoding', 20);
@@ -300,6 +310,11 @@ const api: ImageWorkerApi = {
     emit('encoding', 95);
 
     return { blob, width, height, mimeType: format, colorSpace: actualColorSpace };
+    } finally {
+      // v1.6.3: a pre-decoded bitmap handed over by the main thread is owned by
+      // this call — always release it (ImageBitmap.close() is idempotent).
+      preDecodedBitmap?.close();
+    }
   },
 
   async supportsHEIC() {
