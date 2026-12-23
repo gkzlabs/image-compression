@@ -88,3 +88,25 @@ The "Speedup vs canvas-main" table is a relative comparison. Note that for small
 - Under contention (other tabs, processes)
 
 Use the benchmark to detect **regressions** (sudden 2-3x slowdown) more than to compare absolute speeds.
+
+## Target-size ladder benchmark (v1.6.2)
+
+`bench/target-size-bench.mjs` measures the #5 canvas-reuse + #6 sharpen-cache optimization with five deterministic high-entropy cases generated in-page (xorshift32):
+
+| Case | Fixture | Options |
+| --- | --- | --- |
+| B1 `single-probe-control` | 4000×3000 JPEG | `maxWidthOrHeight: 2048`, `maxSizeMB: 5`, `sharpen: 0.5` |
+| B2 `binary-search-no-sharpen` | 4000×3000 JPEG | `maxWidthOrHeight: 2048`, `maxSizeMB: 0.25`, `sharpen: 0` |
+| B3 `binary-search-with-sharpen` | 4000×3000 JPEG | `maxWidthOrHeight: 2048`, `maxSizeMB: 0.25`, `sharpen: 0.5` |
+| B4 `strict-ladder-with-sharpen` | 4000×3000 JPEG | `maxWidthOrHeight: 2048`, `maxSizeMB: 0.06`, `targetSizeStrict: true`, `sharpen: 0.5` |
+| B5 `alpha-jpeg-bg-sharpen` | 2048×2048 PNG (25% transparent) | `format: 'image/jpeg'`, `maxSizeMB: 0.15`, `sharpen: 0.5`, `backgroundColor: '#ffffff'` |
+
+```bash
+npm run build
+node bench/target-size-bench.mjs --out bench/baseline-v1.6.0.json   # save baseline
+node bench/target-size-bench.mjs --compare bench/baseline-v1.6.0.json  # A/B compare
+```
+
+Defaults: 2 warmup + 10 measured runs per case (override with `TS_BENCH_WARMUP` / `TS_BENCH_MEASURED`), Chromium via puppeteer (`PUPPETEER_EXECUTABLE_PATH` optional). Output JSON stores p50/p95, path, bytes, dims, `outputQuality`, `targetMet` and (B5) the mean/min channel of the transparent background region. `--compare` prints Δp50/Δp95, output parity and the acceptance gates (B1 ±5%, B3 ≥30% faster, parity B1–B4 bytes exact).
+
+Baseline committed at `bench/baseline-v1.6.0.json` (main `bebe12b`, Chrome 159, 10 runs). v1.6.2 comparison: B1 −2.7%, B2 +2.3%, B3 −3.8%, B4 −11.7%, B5 −4.9%; parity exact for B1–B4, B5 background pure white in both. The B3 ≥30% target was not reached on this hardware (sharpen is ~15% of that case; decode + JPEG encodes dominate) — see CHANGELOG [1.6.2].

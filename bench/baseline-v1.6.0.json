@@ -1,0 +1,148 @@
+{
+  "meta": {
+    "createdAt": "2026-12-23T08:18:43.217Z",
+    "version": "1.6.0",
+    "commit": "bebe12b",
+    "browser": "Chrome/159.0.8154.113",
+    "warmupRuns": 2,
+    "measuredRuns": 10,
+    "platforms": "darwin",
+    "fixtures": {
+      "jpegBytes": 10509620,
+      "alphaBytes": 10871275
+    },
+    "cases": [
+      {
+        "id": "B1",
+        "name": "single-probe-control",
+        "fixture": "jpeg",
+        "options": {
+          "maxWidthOrHeight": 2048,
+          "maxSizeMB": 5,
+          "sharpen": 0.5
+        }
+      },
+      {
+        "id": "B2",
+        "name": "binary-search-no-sharpen",
+        "fixture": "jpeg",
+        "options": {
+          "maxWidthOrHeight": 2048,
+          "maxSizeMB": 0.25,
+          "sharpen": 0
+        }
+      },
+      {
+        "id": "B3",
+        "name": "binary-search-with-sharpen",
+        "fixture": "jpeg",
+        "options": {
+          "maxWidthOrHeight": 2048,
+          "maxSizeMB": 0.25,
+          "sharpen": 0.5
+        }
+      },
+      {
+        "id": "B4",
+        "name": "strict-ladder-with-sharpen",
+        "fixture": "jpeg",
+        "options": {
+          "maxWidthOrHeight": 2048,
+          "maxSizeMB": 0.06,
+          "targetSizeStrict": true,
+          "sharpen": 0.5
+        }
+      },
+      {
+        "id": "B5",
+        "name": "alpha-jpeg-bg-sharpen",
+        "fixture": "alpha",
+        "options": {
+          "format": "image/jpeg",
+          "maxSizeMB": 0.15,
+          "sharpen": 0.5,
+          "backgroundColor": "#ffffff"
+        }
+      }
+    ]
+  },
+  "results": {
+    "B1": {
+      "p50Ms": 166,
+      "p95Ms": 180,
+      "minMs": 155.5,
+      "maxMs": 180,
+      "path": "webcodecs-worker",
+      "bytes": 1533325,
+      "dims": "2048x1536",
+      "width": 2048,
+      "height": 1536,
+      "outputQuality": 0.85,
+      "targetMet": true,
+      "mimeType": "image/jpeg",
+      "name": "single-probe-control"
+    },
+    "B2": {
+      "p50Ms": 287.1,
+      "p95Ms": 446.3,
+      "minMs": 272.7,
+      "maxMs": 446.3,
+      "path": "webcodecs-worker",
+      "bytes": 252738,
+      "dims": "2048x1536",
+      "width": 2048,
+      "height": 1536,
+      "outputQuality": 0.21,
+      "targetMet": true,
+      "mimeType": "image/jpeg",
+      "name": "binary-search-no-sharpen"
+    },
+    "B3": {
+      "p50Ms": 339.2,
+      "p95Ms": 366.5,
+      "minMs": 322.3,
+      "maxMs": 366.5,
+      "path": "webcodecs-worker",
+      "bytes": 261016,
+      "dims": "2048x1536",
+      "width": 2048,
+      "height": 1536,
+      "outputQuality": 0.21,
+      "targetMet": true,
+      "mimeType": "image/jpeg",
+      "name": "binary-search-with-sharpen"
+    },
+    "B4": {
+      "p50Ms": 313.2,
+      "p95Ms": 326,
+      "minMs": 304.6,
+      "maxMs": 326,
+      "path": "webcodecs-worker",
+      "bytes": 51234,
+      "dims": "2048x1536",
+      "width": 2048,
+      "height": 1536,
+      "outputQuality": 0.07,
+      "targetMet": true,
+      "mimeType": "image/jpeg",
+      "name": "strict-ladder-with-sharpen"
+    },
+    "B5": {
+      "p50Ms": 401.6,
+      "p95Ms": 442.3,
+      "minMs": 380.7,
+      "maxMs": 442.3,
+      "path": "webcodecs-worker",
+      "bytes": 153279,
+      "dims": "1229x1229",
+      "width": 1229,
+      "height": 1229,
+      "outputQuality": 0.26,
+      "targetMet": true,
+      "mimeType": "image/jpeg",
+      "bgMinChannel": 255,
+      "bgMeanChannel": 255,
+      "name": "alpha-jpeg-bg-sharpen"
+    }
+  }
+}

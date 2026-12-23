@@ -450,6 +450,63 @@ export function installSmokeApi() {
     },
 
     /**
+     * v1.6.2: target-size ladder with maxSizeMB + sharpen + backgroundColor —
+     * exercises the reused per-dimension encode surface in a real browser
+     * (no detach errors, JPEG background still fills transparent corners).
+     */
+    async surfaceReuseProbe() {
+      const svc = new ImageCompression();
+      try {
+        const c = document.createElement('canvas');
+        c.width = 96;
+        c.height = 96;
+        const ctx = c.getContext('2d');
+        // transparent corners + noisy opaque centre
+        for (let y = 12; y < 84; y += 6) {
+          for (let x = 12; x < 84; x += 6) {
+            ctx.fillStyle = `rgb(${(x * 7 + y * 5) % 256},${(x * 3 + y * 11) % 256},${(x * 13 + y) % 256})`;
+            ctx.fillRect(x, y, 6, 6);
+          }
+        }
+        const png = await new Promise((r) => c.toBlob(r, 'image/png'));
+        const file = new File([png], 'ladder.png', { type: 'image/png' });
+        const out = await svc.compress(file, {
+          maxSizeMB: 0.005,
+          format: 'image/jpeg',
+          sharpen: 0.5,
+          backgroundColor: '#ffffff',
+          quality: 0.85,
+        });
+        const bmp = await createImageBitmap(out.blob);
+        const rc = document.createElement('canvas');
+        rc.width = bmp.width;
+        rc.height = bmp.height;
+        const rctx = rc.getContext('2d');
+        rctx.drawImage(bmp, 0, 0);
+        const corner = Array.from(rctx.getImageData(0, 0, 1, 1).data);
+        bmp.close();
+        return {
+          ok:
+            out.mimeType === 'image/jpeg' &&
+            out.blob.size > 0 &&
+            corner[0] > 200 &&
+            corner[1] > 200 &&
+            corner[2] > 200,
+          path: out.path,
+          width: out.width,
+          height: out.height,
+          bytes: out.blob.size,
+          corner,
+          targetMet: out.targetMet,
+        };
+      } catch (err) {
+        return { ok: false, message: err instanceof Error ? err.message : String(err) };
+      } finally {
+        svc.dispose();
+      }
+    },
+
+    /**
      * v1.3.3: sharpen runs in the Worker — browser-side evidence.
      *
      * Compresses the same synthetic step-edge image twice (sharpen 0 vs N) with a

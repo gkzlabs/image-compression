@@ -473,6 +473,27 @@ async function main() {
     } else {
       record('v1.6.0 backgroundColor + colorSpace', 'FAIL', JSON.stringify(v16).slice(0, 200));
     }
+
+    // v1.6.2 — target-size ladder surface reuse (maxSizeMB + sharpen + backgroundColor)
+    const surface = await page.evaluate(
+      (timeoutMs) =>
+        Promise.race([
+          window.__icSmoke.surfaceReuseProbe(),
+          new Promise((resolve) => setTimeout(() => resolve({ hung: true }), timeoutMs)),
+        ]),
+      CASE_TIMEOUT_MS,
+    );
+    if (surface.hung) {
+      record('v1.6.2 ladder surface reuse (maxSizeMB + sharpen + bg)', 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);
+    } else if (surface.ok) {
+      record(
+        'v1.6.2 ladder surface reuse (maxSizeMB + sharpen + bg)',
+        'PASS',
+        `path=${surface.path} ${surface.width}x${surface.height} ${(surface.bytes / 1024).toFixed(1)}KB corner rgb(${surface.corner.slice(0, 3).join(',')})`,
+      );
+    } else {
+      record('v1.6.2 ladder surface reuse (maxSizeMB + sharpen + bg)', 'FAIL', JSON.stringify(surface).slice(0, 220));
+    }
   } finally {
     await browser.close();
     server.close();

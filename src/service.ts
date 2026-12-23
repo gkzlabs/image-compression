@@ -2,7 +2,9 @@ import { detectCapabilities } from './capabilities';
 import {
   createCanvas2D,
   decodeImageBitmap,
+  DimensionSurfaceCache,
   fillBackground,
+  fillBackgroundBehind,
   resolveColorSpace,
   validateBackgroundColor,
 } from './canvas-utils';
@@ -1649,6 +1651,32 @@ export class ImageCompression {
       return result;
     }
 
+    // v1.6.2: prepare the (resize + background) surface ONCE per dimension;
+    // the quality binary search only re-encodes that canvas via toBlob.
+    // HTMLCanvasElement adapter — `toBlob` does not detach the canvas, so the
+    // same surface can be encoded sequentially at several qualities safely.
+    const surfaceCache = new DimensionSurfaceCache<HTMLCanvasElement>(
+      (w, h, opts) => {
+        const { canvas: ladderCanvas, ctx } = createCanvas2D(w, h, opts.colorSpace, {
+          kind: 'html',
+        });
+        const canvas = ladderCanvas as HTMLCanvasElement;
+        if (!ctx) throw new Error('Canvas2D context unavailable');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bitmap, 0, 0, w, h);
+        // v1.6.2: composite the JPEG background BEHIND the drawn pixels
+        // (mathematically equivalent to fill-then-draw for this unsharpened
+        // path, and matches the Worker ladder's order).
+        fillBackgroundBehind(ctx, w, h, opts.mimeType, opts.backgroundColor);
+        return canvas;
+      },
+      (canvas, mimeType, quality) =>
+        new Promise<Blob | null>((resolve) => {
+          canvas.toBlob((b) => resolve(b), mimeType, quality);
+        }),
+    );
+
     try {
       // Main-thread adapter: HTMLCanvasElement + toBlob. The ladder math lives
       // in the shared `shrinkToTargetSize` helper (also used by the Worker with
@@ -1661,21 +1689,10 @@ export class ImageCompression {
         baseQuality,
         targetBytes,
         (w, h, q) =>
-          new Promise<Blob | null>((resolve) => {
-            const { canvas: ladderCanvas, ctx } = createCanvas2D(w, h, colorSpace, {
-              kind: 'html',
-            });
-            const canvas = ladderCanvas as HTMLCanvasElement;
-            if (!ctx) {
-              resolve(null);
-              return;
-            }
-            // v1.6.0: every ladder step re-fills the JPEG background.
-            fillBackground(ctx, w, h, format, options.backgroundColor);
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
-            ctx.drawImage(bitmap, 0, 0, w, h);
-            canvas.toBlob((b) => resolve(b), format, q);
+          surfaceCache.encodeAt(w, h, q, {
+            mimeType: format,
+            colorSpace,
+            backgroundColor: options.backgroundColor,
           }),
         // v1.4.0: strict-mode floors travel with the call so the main-thread
         // ladder runs the exact same configuration as the in-worker one.
@@ -1721,6 +1738,7 @@ export class ImageCompression {
         colorSpace,
       );
     } finally {
+      surfaceCache.dispose();
       bitmap.close();
     }
   }
