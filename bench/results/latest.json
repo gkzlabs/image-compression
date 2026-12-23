@@ -1,7 +1,7 @@
 {
-  "version": "1.5.0",
-  "browser": "Chrome/154.0.8037.57",
-  "runAt": "2026-11-08T15:39:05.385Z",
+  "version": "1.6.1",
+  "browser": "Chrome/160.0.8195.19",
+  "runAt": "2026-12-23T09:03:40.625Z",
   "iterations": 10,
   "warmup": 1,
   "formatComparison": [
@@ -14,11 +14,11 @@
           "mimeType": "image/jpeg"
         },
         "image/webp": {
-          "outputBytes": 403900,
+          "outputBytes": 403850,
           "mimeType": "image/webp"
         },
         "image/avif": {
-          "outputBytes": 403900,
+          "outputBytes": 403850,
           "mimeType": "image/webp"
         }
       }
@@ -54,60 +54,60 @@
       "runs": [
         {
           "path": "webcodecs-worker",
-          "timeMs": 47.5,
+          "timeMs": 44.59999999999127,
           "ratio": 18.77486668540229
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 47.30000000000291,
+          "timeMs": 44.70000000001164,
           "ratio": 18.77486668540229
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 47.5,
+          "timeMs": 43.69999999999709,
           "ratio": 18.77486668540229
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 46.30000000000291,
+          "timeMs": 46,
           "ratio": 18.77486668540229
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 45.799999999995634,
+          "timeMs": 44.40000000000873,
           "ratio": 18.77486668540229
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 45.599999999998545,
+          "timeMs": 44.89999999999418,
           "ratio": 18.77486668540229
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 45.599999999998545,
+          "timeMs": 44.69999999999709,
           "ratio": 18.77486668540229
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 45.69999999999709,
+          "timeMs": 43,
           "ratio": 18.77486668540229
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 46.30000000000291,
+          "timeMs": 44.10000000000582,
           "ratio": 18.77486668540229
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 46.60000000000582,
+          "timeMs": 44.69999999999709,
           "ratio": 18.77486668540229
         }
       ],
       "stats": {
-        "min": 45.599999999998545,
-        "median": 46.30000000000291,
-        "mean": 46.420000000000435,
-        "max": 47.5,
+        "min": 43,
+        "median": 44.69999999999709,
+        "mean": 44.48000000000029,
+        "max": 46,
         "unit": "ms"
       },
       "outputBytes": 459545,
@@ -126,60 +126,60 @@
       "runs": [
         {
           "path": "canvas-main",
-          "timeMs": 37.30000000000291,
+          "timeMs": 37.89999999999418,
           "ratio": 18.77486668540229
         },
         {
           "path": "canvas-main",
-          "timeMs": 37.299999999995634,
+          "timeMs": 36.89999999999418,
           "ratio": 18.77486668540229
         },
         {
           "path": "canvas-main",
-          "timeMs": 41.19999999999709,
+          "timeMs": 36.39999999999418,
           "ratio": 18.77486668540229
         },
         {
           "path": "canvas-main",
-          "timeMs": 38,
+          "timeMs": 36.70000000001164,
           "ratio": 18.77486668540229
         },
         {
           "path": "canvas-main",
-          "timeMs": 41.30000000000291,
+          "timeMs": 35.60000000000582,
           "ratio": 18.77486668540229
         },
         {
           "path": "canvas-main",
-          "timeMs": 36.799999999995634,
+          "timeMs": 35.09999999999127,
           "ratio": 18.77486668540229
         },
         {
           "path": "canvas-main",
-          "timeMs": 37.80000000000291,
+          "timeMs": 36.39999999999418,
           "ratio": 18.77486668540229
         },
         {
           "path": "canvas-main",
-          "timeMs": 37.400000000001455,
+          "timeMs": 44,
           "ratio": 18.77486668540229
         },
         {
           "path": "canvas-main",
-          "timeMs": 41.099999999998545,
+          "timeMs": 37,
           "ratio": 18.77486668540229
         },
         {
           "path": "canvas-main",
-          "timeMs": 36.900000000001455,
+          "timeMs": 38.60000000000582,
           "ratio": 18.77486668540229
         }
       ],
       "stats": {
-        "min": 36.799999999995634,
-        "median": 37.80000000000291,
-        "mean": 38.509999999999856,
-        "max": 41.30000000000291,
+        "min": 35.09999999999127,
+        "median": 36.89999999999418,
+        "mean": 37.45999999999913,
+        "max": 44,
         "unit": "ms"
       },
       "outputBytes": 459545,
@@ -198,60 +198,60 @@
       "runs": [
         {
           "path": "canvas-main",
-          "timeMs": 64.79999999999563,
+          "timeMs": 67.39999999999418,
           "ratio": 20.576491735997326
         },
         {
           "path": "canvas-main",
-          "timeMs": 61.5,
+          "timeMs": 60.30000000000291,
           "ratio": 20.576491735997326
         },
         {
           "path": "canvas-main",
-          "timeMs": 62.400000000001455,
+          "timeMs": 57.29999999998836,
           "ratio": 20.576491735997326
         },
         {
           "path": "canvas-main",
-          "timeMs": 60.299999999995634,
+          "timeMs": 68.19999999999709,
           "ratio": 20.576491735997326
         },
         {
           "path": "canvas-main",
-          "timeMs": 60.400000000001455,
+          "timeMs": 56.80000000000291,
           "ratio": 20.576491735997326
         },
         {
           "path": "canvas-main",
-          "timeMs": 72.59999999999854,
+          "timeMs": 58.59999999999127,
           "ratio": 20.576491735997326
         },
         {
           "path": "canvas-main",
-          "timeMs": 60.099999999998545,
+          "timeMs": 56.89999999999418,
           "ratio": 20.576491735997326
         },
         {
           "path": "canvas-main",
-          "timeMs": 59.5,
+          "timeMs": 58.80000000000291,
           "ratio": 20.576491735997326
         },
         {
           "path": "canvas-main",
-          "timeMs": 66.20000000000437,
+          "timeMs": 70.90000000000873,
           "ratio": 20.576491735997326
         },
         {
           "path": "canvas-main",
-          "timeMs": 59.099999999998545,
+          "timeMs": 56.60000000000582,
           "ratio": 20.576491735997326
         }
       ],
       "stats": {
-        "min": 59.099999999998545,
-        "median": 61.5,
-        "mean": 62.689999999999415,
-        "max": 72.59999999999854,
+        "min": 56.60000000000582,
+        "median": 58.80000000000291,
+        "mean": 61.179999999998834,
+        "max": 70.90000000000873,
         "unit": "ms"
       },
       "outputBytes": 449352,
@@ -270,64 +270,64 @@
       "runs": [
         {
           "path": "webcodecs-worker",
-          "timeMs": 235.10000000000582,
-          "ratio": 28.610187586055748
+          "timeMs": 230.5,
+          "ratio": 28.619025146394183
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 238,
-          "ratio": 28.610187586055748
+          "timeMs": 231.59999999999127,
+          "ratio": 28.619025146394183
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 236,
-          "ratio": 28.610187586055748
+          "timeMs": 231.59999999999127,
+          "ratio": 28.619025146394183
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 255.40000000000146,
-          "ratio": 28.610187586055748
+          "timeMs": 232.1999999999971,
+          "ratio": 28.619025146394183
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 239.20000000000437,
-          "ratio": 28.610187586055748
+          "timeMs": 232.3000000000029,
+          "ratio": 28.619025146394183
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 235.20000000000437,
-          "ratio": 28.610187586055748
+          "timeMs": 232.10000000000582,
+          "ratio": 28.619025146394183
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 238.09999999999854,
-          "ratio": 28.610187586055748
+          "timeMs": 232.90000000000873,
+          "ratio": 28.619025146394183
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 235.60000000000582,
-          "ratio": 28.610187586055748
+          "timeMs": 237.1999999999971,
+          "ratio": 28.619025146394183
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 240.90000000000146,
-          "ratio": 28.610187586055748
+          "timeMs": 233.40000000000873,
+          "ratio": 28.619025146394183
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 235.10000000000582,
-          "ratio": 28.610187586055748
+          "timeMs": 240.10000000000582,
+          "ratio": 28.619025146394183
         }
       ],
       "stats": {
-        "min": 235.10000000000582,
-        "median": 238,
-        "mean": 238.86000000000277,
-        "max": 255.40000000000146,
+        "min": 230.5,
+        "median": 232.3000000000029,
+        "mean": 233.39000000000087,
+        "max": 240.10000000000582,
         "unit": "ms"
       },
-      "outputBytes": 403900,
-      "ratio": 28.610187586055748,
+      "outputBytes": 403850,
+      "ratio": 28.619025146394183,
       "width": 1500,
       "height": 1000
     },
@@ -342,64 +342,64 @@
       "runs": [
         {
           "path": "webcodecs-worker",
-          "timeMs": 272.8999999999942,
-          "ratio": -18.876852131707935
+          "timeMs": 265.6999999999971,
+          "ratio": -18.875084619640248
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 275.09999999999854,
-          "ratio": -18.876852131707935
+          "timeMs": 265.6999999999971,
+          "ratio": -18.875084619640248
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 274.8000000000029,
-          "ratio": -18.876852131707935
+          "timeMs": 265.3000000000029,
+          "ratio": -18.875084619640248
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 271.40000000000146,
-          "ratio": -18.876852131707935
+          "timeMs": 268.3000000000029,
+          "ratio": -18.875084619640248
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 272.70000000000437,
-          "ratio": -18.876852131707935
+          "timeMs": 265,
+          "ratio": -18.875084619640248
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 270.59999999999854,
-          "ratio": -18.876852131707935
+          "timeMs": 264.6999999999971,
+          "ratio": -18.875084619640248
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 270.59999999999854,
-          "ratio": -18.876852131707935
+          "timeMs": 265.8000000000029,
+          "ratio": -18.875084619640248
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 271.09999999999854,
-          "ratio": -18.876852131707935
+          "timeMs": 264.5,
+          "ratio": -18.875084619640248
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 271,
-          "ratio": -18.876852131707935
+          "timeMs": 265,
+          "ratio": -18.875084619640248
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 270.59999999999854,
-          "ratio": -18.876852131707935
+          "timeMs": 265.8999999999942,
+          "ratio": -18.875084619640248
         }
       ],
       "stats": {
-        "min": 270.59999999999854,
-        "median": 271.40000000000146,
-        "mean": 272.0799999999996,
-        "max": 275.09999999999854,
+        "min": 264.5,
+        "median": 265.6999999999971,
+        "mean": 265.5899999999994,
+        "max": 268.3000000000029,
         "unit": "ms"
       },
-      "outputBytes": 672566,
-      "ratio": -18.876852131707935,
+      "outputBytes": 672556,
+      "ratio": -18.875084619640248,
       "width": 1500,
       "height": 1000
     },
@@ -414,60 +414,60 @@
       "runs": [
         {
           "path": "webcodecs-worker",
-          "timeMs": 191.40000000000146,
+          "timeMs": 97.5,
           "ratio": 26.47114448173895
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 193.29999999999563,
+          "timeMs": 99.69999999999709,
           "ratio": 26.47114448173895
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 190.8000000000029,
+          "timeMs": 97.5,
           "ratio": 26.47114448173895
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 193,
+          "timeMs": 96.5,
           "ratio": 26.47114448173895
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 193.5,
+          "timeMs": 97.30000000000291,
           "ratio": 26.47114448173895
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 194.3000000000029,
+          "timeMs": 97.69999999999709,
           "ratio": 26.47114448173895
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 195,
+          "timeMs": 98.60000000000582,
           "ratio": 26.47114448173895
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 191.59999999999854,
+          "timeMs": 97.80000000000291,
           "ratio": 26.47114448173895
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 191.40000000000146,
+          "timeMs": 98.30000000000291,
           "ratio": 26.47114448173895
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 193.59999999999854,
+          "timeMs": 98.19999999999709,
           "ratio": 26.47114448173895
         }
       ],
       "stats": {
-        "min": 190.8000000000029,
-        "median": 193.29999999999563,
-        "mean": 192.79000000000013,
-        "max": 195,
+        "min": 96.5,
+        "median": 97.80000000000291,
+        "mean": 97.91000000000058,
+        "max": 99.69999999999709,
         "unit": "ms"
       },
       "outputBytes": 416002,
@@ -486,60 +486,60 @@
       "runs": [
         {
           "path": "webcodecs-worker",
-          "timeMs": 192,
+          "timeMs": 199.20000000001164,
           "ratio": 90.23903447304579
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 190.89999999999418,
+          "timeMs": 200.89999999999418,
           "ratio": 90.23903447304579
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 191.1999999999971,
+          "timeMs": 199.89999999999418,
           "ratio": 90.23903447304579
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 190.3000000000029,
+          "timeMs": 199.5,
           "ratio": 90.23903447304579
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 194.20000000001164,
+          "timeMs": 197.5,
           "ratio": 90.23903447304579
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 191.3000000000029,
+          "timeMs": 205.79999999998836,
           "ratio": 90.23903447304579
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 192.5,
+          "timeMs": 198.09999999997672,
           "ratio": 90.23903447304579
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 189.09999999999127,
+          "timeMs": 196.69999999998254,
           "ratio": 90.23903447304579
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 190.6999999999971,
+          "timeMs": 198.39999999999418,
           "ratio": 90.23903447304579
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 189.60000000000582,
+          "timeMs": 199,
           "ratio": 90.23903447304579
         }
       ],
       "stats": {
-        "min": 189.09999999999127,
-        "median": 191.1999999999971,
-        "mean": 191.1800000000003,
-        "max": 194.20000000001164,
+        "min": 196.69999999998254,
+        "median": 199.20000000001164,
+        "mean": 199.49999999999417,
+        "max": 205.79999999998836,
         "unit": "ms"
       },
       "outputBytes": 424161,
@@ -558,60 +558,60 @@
       "runs": [
         {
           "path": "canvas-main",
-          "timeMs": 165.89999999999418,
+          "timeMs": 193.19999999998254,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 162.5,
+          "timeMs": 192.29999999998836,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 162.6999999999971,
+          "timeMs": 189.29999999998836,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 162.90000000000873,
+          "timeMs": 194.89999999999418,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 171.40000000000873,
+          "timeMs": 188.60000000000582,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 163.1999999999971,
+          "timeMs": 194.30000000001746,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 163.59999999999127,
+          "timeMs": 187.80000000001746,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 168.39999999999418,
+          "timeMs": 195.10000000000582,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 162.79999999998836,
+          "timeMs": 193,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 169.1999999999971,
+          "timeMs": 193.60000000000582,
           "ratio": 90.23903447304579
         }
       ],
       "stats": {
-        "min": 162.5,
-        "median": 163.59999999999127,
-        "mean": 165.25999999999766,
-        "max": 171.40000000000873,
+        "min": 187.80000000001746,
+        "median": 193.19999999998254,
+        "mean": 192.21000000000058,
+        "max": 195.10000000000582,
         "unit": "ms"
       },
       "outputBytes": 424161,
@@ -630,60 +630,60 @@
       "runs": [
         {
           "path": "canvas-main",
-          "timeMs": 224.39999999999418,
+          "timeMs": 294,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 233.39999999999418,
+          "timeMs": 306.1000000000058,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 223.5,
+          "timeMs": 293.79999999998836,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 231.3000000000029,
+          "timeMs": 296.3999999999942,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 220.89999999999418,
+          "timeMs": 296.69999999998254,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 228.5,
+          "timeMs": 297,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 223,
+          "timeMs": 293.29999999998836,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 230,
+          "timeMs": 294.20000000001164,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 224.6999999999971,
+          "timeMs": 295.3999999999942,
           "ratio": 90.23903447304579
         },
         {
           "path": "canvas-main",
-          "timeMs": 232.09999999999127,
+          "timeMs": 296.5999999999767,
           "ratio": 90.23903447304579
         }
       ],
       "stats": {
-        "min": 220.89999999999418,
-        "median": 228.5,
-        "mean": 227.1799999999974,
-        "max": 233.39999999999418,
+        "min": 293.29999999998836,
+        "median": 296.3999999999942,
+        "mean": 296.34999999999417,
+        "max": 306.1000000000058,
         "unit": "ms"
       },
       "outputBytes": 424161,
@@ -702,60 +702,60 @@
       "runs": [
         {
           "path": "webcodecs-worker",
-          "timeMs": 529.0999999999913,
+          "timeMs": 531.8000000000175,
           "ratio": 90.65240633835326
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 526.6000000000058,
+          "timeMs": 531.5,
           "ratio": 90.65240633835326
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 529.6999999999971,
+          "timeMs": 534.9000000000233,
           "ratio": 90.65240633835326
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 529.4000000000087,
+          "timeMs": 535.7000000000116,
           "ratio": 90.65240633835326
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 527.4000000000087,
+          "timeMs": 530.0999999999767,
           "ratio": 90.65240633835326
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 527.5,
+          "timeMs": 535.7000000000116,
           "ratio": 90.65240633835326
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 529.4000000000087,
+          "timeMs": 535.2999999999884,
           "ratio": 90.65240633835326
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 527.7000000000116,
+          "timeMs": 532.7000000000116,
           "ratio": 90.65240633835326
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 527.5,
+          "timeMs": 537.6999999999825,
           "ratio": 90.65240633835326
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 526.8999999999942,
+          "timeMs": 537.7999999999884,
           "ratio": 90.65240633835326
         }
       ],
       "stats": {
-        "min": 526.6000000000058,
-        "median": 527.7000000000116,
-        "mean": 528.1200000000026,
-        "max": 529.6999999999971,
+        "min": 530.0999999999767,
+        "median": 535.2999999999884,
+        "mean": 534.3200000000012,
+        "max": 537.7999999999884,
         "unit": "ms"
       },
       "outputBytes": 406198,
@@ -774,64 +774,64 @@
       "runs": [
         {
           "path": "webcodecs-worker",
-          "timeMs": 608.3000000000029,
-          "ratio": 79.13534102776171
+          "timeMs": 616.8999999999942,
+          "ratio": 79.14173847688242
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 609.1000000000058,
-          "ratio": 79.13534102776171
+          "timeMs": 613.9000000000233,
+          "ratio": 79.14173847688242
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 608.5,
-          "ratio": 79.13534102776171
+          "timeMs": 611.5999999999767,
+          "ratio": 79.14173847688242
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 606.3999999999942,
-          "ratio": 79.13534102776171
+          "timeMs": 619.2000000000116,
+          "ratio": 79.14173847688242
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 606.6999999999971,
-          "ratio": 79.13534102776171
+          "timeMs": 614.5,
+          "ratio": 79.14173847688242
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 618.8000000000029,
-          "ratio": 79.13534102776171
+          "timeMs": 616.4000000000233,
+          "ratio": 79.14173847688242
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 609.7999999999884,
-          "ratio": 79.13534102776171
+          "timeMs": 617,
+          "ratio": 79.14173847688242
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 607.3000000000029,
-          "ratio": 79.13534102776171
+          "timeMs": 614.2999999999884,
+          "ratio": 79.14173847688242
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 605.0999999999913,
-          "ratio": 79.13534102776171
+          "timeMs": 614.2000000000116,
+          "ratio": 79.14173847688242
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 605.8999999999942,
-          "ratio": 79.13534102776171
+          "timeMs": 613.1000000000058,
+          "ratio": 79.14173847688242
         }
       ],
       "stats": {
-        "min": 605.0999999999913,
-        "median": 608.3000000000029,
-        "mean": 608.589999999998,
-        "max": 618.8000000000029,
+        "min": 611.5999999999767,
+        "median": 614.5,
+        "mean": 615.1100000000035,
+        "max": 619.2000000000116,
         "unit": "ms"
       },
-      "outputBytes": 906670,
-      "ratio": 79.13534102776171,
+      "outputBytes": 906392,
+      "ratio": 79.14173847688242,
       "width": 2048,
       "height": 1536
     },
@@ -846,64 +846,64 @@
       "runs": [
         {
           "path": "webcodecs-worker",
-          "timeMs": 430.1999999999971,
-          "ratio": 90.72556277991717
+          "timeMs": 285.5,
+          "ratio": 91.24674777159358
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 437.8000000000029,
-          "ratio": 90.72556277991717
+          "timeMs": 289.30000000001746,
+          "ratio": 91.24674777159358
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 433.8999999999942,
-          "ratio": 90.72556277991717
+          "timeMs": 283.8999999999942,
+          "ratio": 91.24674777159358
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 433.5,
-          "ratio": 90.72556277991717
+          "timeMs": 285.5,
+          "ratio": 91.24674777159358
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 436.5,
-          "ratio": 90.72556277991717
+          "timeMs": 281.69999999998254,
+          "ratio": 91.24674777159358
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 434.40000000000873,
-          "ratio": 90.72556277991717
+          "timeMs": 289.19999999998254,
+          "ratio": 91.24674777159358
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 431.59999999999127,
-          "ratio": 90.72556277991717
+          "timeMs": 282.5,
+          "ratio": 91.24674777159358
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 436.3000000000029,
-          "ratio": 90.72556277991717
+          "timeMs": 282.79999999998836,
+          "ratio": 91.24674777159358
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 435.79999999998836,
-          "ratio": 90.72556277991717
+          "timeMs": 281.4000000000233,
+          "ratio": 91.24674777159358
         },
         {
           "path": "webcodecs-worker",
-          "timeMs": 431.09999999999127,
-          "ratio": 90.72556277991717
+          "timeMs": 295.6000000000058,
+          "ratio": 91.24674777159358
         }
       ],
       "stats": {
-        "min": 430.1999999999971,
-        "median": 434.40000000000873,
-        "mean": 434.1099999999977,
-        "max": 437.8000000000029,
+        "min": 281.4000000000233,
+        "median": 285.5,
+        "mean": 285.73999999999944,
+        "max": 295.6000000000058,
         "unit": "ms"
       },
-      "outputBytes": 403019,
-      "ratio": 90.72556277991717,
+      "outputBytes": 380371,
+      "ratio": 91.24674777159358,
       "width": 2048,
       "height": 1536
     }
@@ -912,7 +912,7 @@
     {
       "name": "full",
       "description": "Chrome (all features available)",
-      "browser": "Chrome/154.0.8037.57",
+      "browser": "Chrome/160.0.8195.19",
       "results": [
         {
           "fixture": "medium-1500x1000.jpg",
@@ -923,60 +923,60 @@
           "runs": [
             {
               "path": "webcodecs-worker",
-              "timeMs": 46.299999999995634,
+              "timeMs": 45.59999999999127,
               "ratio": 18.77486668540229
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 47.69999999999709,
+              "timeMs": 48.60000000000582,
               "ratio": 18.77486668540229
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 47,
+              "timeMs": 47.60000000000582,
               "ratio": 18.77486668540229
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 45.69999999999709,
+              "timeMs": 48.79999999998836,
               "ratio": 18.77486668540229
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 46.200000000004366,
+              "timeMs": 47.30000000000291,
               "ratio": 18.77486668540229
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 47.900000000001455,
+              "timeMs": 48,
               "ratio": 18.77486668540229
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 49.099999999998545,
+              "timeMs": 49.5,
               "ratio": 18.77486668540229
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 49.099999999998545,
+              "timeMs": 49.39999999999418,
               "ratio": 18.77486668540229
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 47.900000000001455,
+              "timeMs": 49.09999999999127,
               "ratio": 18.77486668540229
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 49.599999999998545,
+              "timeMs": 49.5,
               "ratio": 18.77486668540229
             }
           ],
           "stats": {
-            "min": 45.69999999999709,
-            "median": 47.900000000001455,
-            "mean": 47.649999999999274,
-            "max": 49.599999999998545,
+            "min": 45.59999999999127,
+            "median": 48.79999999998836,
+            "mean": 48.339999999997964,
+            "max": 49.5,
             "unit": "ms"
           },
           "outputBytes": 459545,
@@ -993,60 +993,60 @@
           "runs": [
             {
               "path": "webcodecs-worker",
-              "timeMs": 196.5,
+              "timeMs": 201.39999999999418,
               "ratio": 90.23903447304579
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 188.79999999999563,
+              "timeMs": 199.5,
               "ratio": 90.23903447304579
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 189.40000000000146,
+              "timeMs": 196.1999999999971,
               "ratio": 90.23903447304579
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 189,
+              "timeMs": 198.39999999999418,
               "ratio": 90.23903447304579
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 189.20000000000437,
+              "timeMs": 201.6999999999971,
               "ratio": 90.23903447304579
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 189.90000000000146,
+              "timeMs": 201.5,
               "ratio": 90.23903447304579
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 192.09999999999854,
+              "timeMs": 199.39999999999418,
               "ratio": 90.23903447304579
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 189.90000000000146,
+              "timeMs": 200.3000000000029,
               "ratio": 90.23903447304579
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 188.90000000000146,
+              "timeMs": 200.1999999999971,
               "ratio": 90.23903447304579
             },
             {
               "path": "webcodecs-worker",
-              "timeMs": 189,
+              "timeMs": 200.6999999999971,
               "ratio": 90.23903447304579
             }
           ],
           "stats": {
-            "min": 188.79999999999563,
-            "median": 189.40000000000146,
-            "mean": 190.27000000000044,
-            "max": 196.5,
+            "min": 196.1999999999971,
+            "median": 200.3000000000029,
+            "mean": 199.9299999999974,
+            "max": 201.6999999999971,
             "unit": "ms"
           },
           "outputBytes": 424161,
@@ -1059,7 +1059,7 @@
     {
       "name": "no-webcodecs",
       "description": "Chrome with ImageDecoder disabled → offscreen-worker",
-      "browser": "Chrome/154.0.8037.57",
+      "browser": "Chrome/160.0.8195.19",
       "results": [
         {
           "fixture": "medium-1500x1000.jpg",
@@ -1070,37 +1070,22 @@
           "runs": [
             {
               "path": "offscreen-worker",
-              "timeMs": 45.89999999999418,
+              "timeMs": 44.5,
               "ratio": 18.77486668540229
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 46.099999999998545,
+              "timeMs": 45,
               "ratio": 18.77486668540229
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 45.200000000004366,
+              "timeMs": 45.79999999998836,
               "ratio": 18.77486668540229
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 46.200000000004366,
-              "ratio": 18.77486668540229
-            },
-            {
-              "path": "offscreen-worker",
-              "timeMs": 47.799999999995634,
-              "ratio": 18.77486668540229
-            },
-            {
-              "path": "offscreen-worker",
-              "timeMs": 48.80000000000291,
-              "ratio": 18.77486668540229
-            },
-            {
-              "path": "offscreen-worker",
-              "timeMs": 49.599999999998545,
+              "timeMs": 47.30000000000291,
               "ratio": 18.77486668540229
             },
             {
@@ -1110,20 +1095,35 @@
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 48.400000000001455,
+              "timeMs": 48.70000000001164,
               "ratio": 18.77486668540229
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 48.5,
+              "timeMs": 49.5,
+              "ratio": 18.77486668540229
+            },
+            {
+              "path": "offscreen-worker",
+              "timeMs": 50.69999999999709,
+              "ratio": 18.77486668540229
+            },
+            {
+              "path": "offscreen-worker",
+              "timeMs": 48.30000000000291,
+              "ratio": 18.77486668540229
+            },
+            {
+              "path": "offscreen-worker",
+              "timeMs": 49.89999999999418,
               "ratio": 18.77486668540229
             }
           ],
           "stats": {
-            "min": 45.200000000004366,
-            "median": 48.400000000001455,
-            "mean": 47.58000000000029,
-            "max": 49.599999999998545,
+            "min": 44.5,
+            "median": 48.70000000001164,
+            "mean": 47.9,
+            "max": 50.69999999999709,
             "unit": "ms"
           },
           "outputBytes": 459545,
@@ -1140,60 +1140,60 @@
           "runs": [
             {
               "path": "offscreen-worker",
-              "timeMs": 197.59999999999854,
+              "timeMs": 198.8000000000029,
               "ratio": 90.23903447304579
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 188.60000000000582,
+              "timeMs": 199.60000000000582,
               "ratio": 90.23903447304579
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 189.29999999999563,
+              "timeMs": 202.3000000000029,
               "ratio": 90.23903447304579
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 191.20000000000437,
+              "timeMs": 200.10000000000582,
               "ratio": 90.23903447304579
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 189.3000000000029,
+              "timeMs": 198.5,
               "ratio": 90.23903447304579
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 189.09999999999854,
+              "timeMs": 202.10000000000582,
               "ratio": 90.23903447304579
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 189.5,
+              "timeMs": 206.3000000000029,
               "ratio": 90.23903447304579
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 190.1999999999971,
+              "timeMs": 201.60000000000582,
               "ratio": 90.23903447304579
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 189.40000000000146,
+              "timeMs": 199.5,
               "ratio": 90.23903447304579
             },
             {
               "path": "offscreen-worker",
-              "timeMs": 196.1999999999971,
+              "timeMs": 202.5,
               "ratio": 90.23903447304579
             }
           ],
           "stats": {
-            "min": 188.60000000000582,
-            "median": 189.5,
-            "mean": 191.04000000000013,
-            "max": 197.59999999999854,
+            "min": 198.5,
+            "median": 201.60000000000582,
+            "mean": 201.1300000000032,
+            "max": 206.3000000000029,
             "unit": "ms"
           },
           "outputBytes": 424161,
@@ -1206,7 +1206,7 @@
     {
       "name": "no-workers",
       "description": "Chrome with ImageDecoder + Worker disabled → canvas-main",
-      "browser": "Chrome/154.0.8037.57",
+      "browser": "Chrome/160.0.8195.19",
       "results": [
         {
           "fixture": "medium-1500x1000.jpg",
@@ -1217,60 +1217,60 @@
           "runs": [
             {
               "path": "canvas-main",
-              "timeMs": 37.30000000000291,
-              "ratio": 18.77486668540229
-            },
-            {
-              "path": "canvas-main",
-              "timeMs": 37.80000000000291,
-              "ratio": 18.77486668540229
-            },
-            {
-              "path": "canvas-main",
-              "timeMs": 40.30000000000291,
-              "ratio": 18.77486668540229
-            },
-            {
-              "path": "canvas-main",
-              "timeMs": 37.19999999999709,
-              "ratio": 18.77486668540229
-            },
-            {
-              "path": "canvas-main",
-              "timeMs": 36.700000000004366,
-              "ratio": 18.77486668540229
-            },
-            {
-              "path": "canvas-main",
-              "timeMs": 39.60000000000582,
-              "ratio": 18.77486668540229
-            },
-            {
-              "path": "canvas-main",
-              "timeMs": 37.299999999995634,
-              "ratio": 18.77486668540229
-            },
-            {
-              "path": "canvas-main",
               "timeMs": 36.69999999999709,
               "ratio": 18.77486668540229
             },
             {
               "path": "canvas-main",
-              "timeMs": 36.80000000000291,
+              "timeMs": 37.60000000000582,
               "ratio": 18.77486668540229
             },
             {
               "path": "canvas-main",
-              "timeMs": 40.30000000000291,
+              "timeMs": 36,
+              "ratio": 18.77486668540229
+            },
+            {
+              "path": "canvas-main",
+              "timeMs": 36.19999999999709,
+              "ratio": 18.77486668540229
+            },
+            {
+              "path": "canvas-main",
+              "timeMs": 35.60000000000582,
+              "ratio": 18.77486668540229
+            },
+            {
+              "path": "canvas-main",
+              "timeMs": 35.40000000000873,
+              "ratio": 18.77486668540229
+            },
+            {
+              "path": "canvas-main",
+              "timeMs": 36.30000000000291,
+              "ratio": 18.77486668540229
+            },
+            {
+              "path": "canvas-main",
+              "timeMs": 42.89999999999418,
+              "ratio": 18.77486668540229
+            },
+            {
+              "path": "canvas-main",
+              "timeMs": 36.30000000000291,
+              "ratio": 18.77486668540229
+            },
+            {
+              "path": "canvas-main",
+              "timeMs": 35.90000000000873,
               "ratio": 18.77486668540229
             }
           ],
           "stats": {
-            "min": 36.69999999999709,
-            "median": 37.30000000000291,
-            "mean": 38.00000000000146,
-            "max": 40.30000000000291,
+            "min": 35.40000000000873,
+            "median": 36.30000000000291,
+            "mean": 36.89000000000233,
+            "max": 42.89999999999418,
             "unit": "ms"
           },
           "outputBytes": 459545,
@@ -1287,60 +1287,60 @@
           "runs": [
             {
               "path": "canvas-main",
-              "timeMs": 165.70000000000437,
+              "timeMs": 189.39999999999418,
               "ratio": 90.23903447304579
             },
             {
               "path": "canvas-main",
-              "timeMs": 166.90000000000146,
+              "timeMs": 200.1999999999971,
               "ratio": 90.23903447304579
             },
             {
               "path": "canvas-main",
-              "timeMs": 174.20000000000437,
+              "timeMs": 191.60000000000582,
               "ratio": 90.23903447304579
             },
             {
               "path": "canvas-main",
-              "timeMs": 168.29999999999563,
+              "timeMs": 196.5,
               "ratio": 90.23903447304579
             },
             {
               "path": "canvas-main",
-              "timeMs": 171.3000000000029,
+              "timeMs": 192.10000000000582,
               "ratio": 90.23903447304579
             },
             {
               "path": "canvas-main",
-              "timeMs": 167.90000000000146,
+              "timeMs": 198.3000000000029,
               "ratio": 90.23903447304579
             },
             {
               "path": "canvas-main",
-              "timeMs": 170,
+              "timeMs": 190.59999999999127,
               "ratio": 90.23903447304579
             },
             {
               "path": "canvas-main",
-              "timeMs": 165.6999999999971,
+              "timeMs": 197.1999999999971,
               "ratio": 90.23903447304579
             },
             {
               "path": "canvas-main",
-              "timeMs": 170.70000000000437,
+              "timeMs": 190.8000000000029,
               "ratio": 90.23903447304579
             },
             {
               "path": "canvas-main",
-              "timeMs": 167.1999999999971,
+              "timeMs": 199.8000000000029,
               "ratio": 90.23903447304579
             }
           ],
           "stats": {
-            "min": 165.6999999999971,
-            "median": 168.29999999999563,
-            "mean": 168.79000000000087,
-            "max": 174.20000000000437,
+            "min": 189.39999999999418,
+            "median": 196.5,
+            "mean": 194.65,
+            "max": 200.1999999999971,
             "unit": "ms"
           },
           "outputBytes": 424161,
