@@ -167,7 +167,18 @@ export function wrap<T extends object>(worker: Worker): T {
           for (const cbId of registered) callbackRegistry.delete(cbId);
           registered.length = 0;
         };
-        worker.postMessage({ id, method: prop, args: serialized });
+        // v1.6.3: zero-copy transfer for ImageBitmap arguments (e.g. a HEIC
+        // bitmap decoded on the main thread). The bitmap is detached on this
+        // side as soon as postMessage succeeds — callers must not reuse it.
+        const transferables: Transferable[] = [];
+        for (const arg of serialized) {
+          if (isImageBitmapLike(arg)) transferables.push(arg as unknown as Transferable);
+        }
+        if (transferables.length > 0) {
+          worker.postMessage({ id, method: prop, args: serialized }, transferables);
+        } else {
+          worker.postMessage({ id, method: prop, args: serialized });
+        }
         return new Promise((resolve, reject) => {
           pending.set(id, {
             resolve: (v) => {
@@ -191,6 +202,19 @@ export function wrap<T extends object>(worker: Worker): T {
  */
 export function __callbackRegistrySize(): number {
   return callbackRegistry.size;
+}
+
+/** v1.6.3: detect a top-level ImageBitmap (or its test polyfill) for transfer. */
+function isImageBitmapLike(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  if (typeof ImageBitmap !== 'undefined' && value instanceof ImageBitmap) return true;
+  const v = value as { width?: unknown; height?: unknown; close?: unknown; size?: unknown };
+  return (
+    typeof v.width === 'number' &&
+    typeof v.height === 'number' &&
+    typeof v.close === 'function' &&
+    typeof v.size !== 'number'
+  );
 }
 
 /** Register a callback, return its ref for postMessage. */

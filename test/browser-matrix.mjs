@@ -201,6 +201,21 @@ async function runEngine(playwright, engine, origin, fixtureBase64) {
       record(engine, '<picture> set builds and revokes', 'FAIL', String(picture.message).slice(0, 140));
     }
 
+    // 6. v1.6.2 — target-size ladder surface reuse (maxSizeMB + sharpen + backgroundColor)
+    const surface = await probe('surfaceReuseProbe', {});
+    if (surface.hung) {
+      record(engine, 'ladder surface reuse (maxSizeMB + sharpen + bg)', 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);
+    } else if (surface.ok) {
+      record(
+        engine,
+        'ladder surface reuse (maxSizeMB + sharpen + bg)',
+        'PASS',
+        `path=${surface.path} ${surface.width}x${surface.height} ${(surface.bytes / 1024).toFixed(1)}KB corner=(${surface.corner.slice(0, 3).join(',')})`,
+      );
+    } else {
+      record(engine, 'ladder surface reuse (maxSizeMB + sharpen + bg)', 'FAIL', JSON.stringify(surface).slice(0, 160));
+    }
+
     record(
       engine,
       'no uncaught page errors',

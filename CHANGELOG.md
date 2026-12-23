@@ -7,14 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.6.1] - 2026-12-23
 
-> **Build & package optimization — no runtime API changes.**
+> **Performance, Memory & Packaging Release** — Backward compatible, zero runtime dependencies. Minified builds, a leaner tarball, a shared capability cache, target-size ladder reuse + log-linear quality search, and a direct HEIC `ImageBitmap` path.
 
-### Changed
-- **Minified bundles** (`minify: true` + `keepNames: true` in `scripts/build.mjs` for ESM, CJS and the standalone worker): main brotlied **23.5 → 13.8 kB** (−41%), worker **6.8 → 4.6 kB** (−32%); raw main 110 → 45.7 kB. Source maps remain generated locally for debugging.
-- **`emitDeclarationOnly: true`** in `tsconfig.build.json`: stops tsc emitting duplicate per-file `.js` artifacts into `dist/` (~203 kB removed); only `index.js`, `index.cjs`, `worker.js` + declarations are published.
-- **Source maps no longer shipped in the npm tarball** (`"!dist/**/*.map"` in `files`): unpacked package **1.44 MB / 76 files → 334 kB / 26 files**.
-- **Module-level capability cache**: `detectCapabilities()` and the worker capability probe are now shared across `ImageCompression` instances instead of re-probed (and re-spawning a probe Worker) per instance. Failed/timed-out probes are not cached (next instance retries); `resetCapabilitiesCache()` is an internal test hook (not exported from the package index).
-- **size-limit budgets tightened** to match: main 70 → 20 KB, worker 10 → 6 KB.
+### Bundle & Package
+- **Minified production builds** (`minify: true` + `keepNames: true` in `scripts/build.mjs` for ESM, CJS and the Worker bundle; `CompressionError.name` preserved, CJS/Angular CLI verified). Main bundle brotlied **23.51 → 14.71 kB** (−37%); Worker **6.78 → 5.25 kB** (−23%); raw ESM bundle 110,348 → 45,704 B before the Phase 2/3 additions.
+- **`emitDeclarationOnly: true`** in `tsconfig.build.json` — stops tsc emitting ~203 kB of duplicate per-file `.js` artifacts into `dist/` (only `index.js`, `index.cjs`, `worker.js` + declarations ship).
+- **Source maps excluded from the npm tarball** (`"!dist/**/*.map"` in `files`) — maps stay local for debugging; unpacked package **1.44 MB / 76 files → 355.5 kB / 26 files**, packed **395 → 119.9 kB**.
+- **size-limit budgets tightened:** main 70 → 20 KB, Worker 10 → 6 KB.
+- **Module-level capability cache** (`src/service.ts`) — `detectCapabilities()` and the worker capability probe are shared across `ImageCompression` instances instead of re-probing / re-spawning a probe Worker per instance; failed/`null` probes are not cached so a later instance retries. `resetCapabilitiesCache()` is an internal test hook (not exported from the index).
+
+### Runtime & Memory
+- **Target-size ladder reuses one encode surface per dimension** (`DimensionSurfaceCache` in `src/canvas-utils.ts`) — both `encodeWithTargetSize()` (Worker) and `reachTargetSize()` (main thread) prepare the `(w, h)` surface once (resize/transform draw + sharpen + background composite) and only re-run `convertToBlob()` / `toBlob()` for each quality probe; previously every probe allocated a fresh canvas, redrew, and re-ran `sharpenInPlace()` with its 5 scratch canvases. Chrome-149 safe: no `transferToImageBitmap()` on the cached surface, probes stay sequential, backing stores released (`width = 0; height = 0`) on dimension change and in `finally`.
+- **Halo-free `backgroundColor` order** (`fillBackgroundBehind`) — when sharpening is requested, the alpha-carrying pixels are sharpened first and the JPEG background is composited behind them with `destination-over`, so background colour no longer bleeds into the unsharp mask at transparent edges.
+- **Log-linear quality search** (`src/target-size.ts`) — `estimateNextQuality()` (log-ratio first guess → bracketed log-linear secant clamped to 0.15–0.85 with midpoint fallback) and `searchQualityAtDimension()` (fast-fail probe at `minQ`, ≥95% target-fill early-exit band, ≤6 probes per dimension instead of up to 8, final bisection safeguard; `@internal` exports only). `shrinkToTargetSize()` keeps the smallest failed probe as the unreachable-target fallback.
+- **Direct HEIC `ImageBitmap` path (no intermediate JPEG 0.95)** — new internal `tryDecodeHEICInternal()` / `HeicDecodeResult` (`kind: 'bitmap' | 'blob'`) + `bitmapToJpegBlob()`; public `tryDecodeHEICLazy()` stays backward compatible (JPEG Blob; still closes the bitmap even when conversion throws). `canvas-main` consumes the decoded bitmap without decoding again and skips EXIF auto-rotation (native decoders already apply `irot`/`imir`); Worker paths receive the bitmap through a zero-copy `postMessage` transfer list (`rpc.ts` transferables + optional 4th `preDecodedBitmap` arg on `ImageWorkerApi.compress`). The Worker closes it in `finally`; if a transferred (detached) bitmap's Worker attempt fails, the cascade re-decodes from the original HEIC before the next path.
+
+### Benchmark (`bench/target-size-bench.mjs` vs `bench/baseline-v1.6.0.json`)
+Chrome 159, 10 measured runs (+2 warmup), deterministic high-entropy 4000×3000 JPEG / 2048×2048 PNG fixtures (xorshift32, in-page):
+
+| Case | v1.6.0 p50 | v1.6.1 p50 | Δ | dims / targetMet |
+| --- | ---: | ---: | ---: | --- |
+| B1 `single-probe-control` | 166.0 ms | 161.3 ms | −2.8% | ✓ / ✓ (acceptance ±5% PASS) |
+| B2 `binary-search-no-sharpen` | 287.1 ms | 186.8 ms | −34.9% | ✓ / ✓ |
+| B3 `binary-search-with-sharpen` | 339.2 ms | 183.6 ms | **−45.9%** | ✓ / ✓ (acceptance ≥30% PASS) |
+| B4 `strict-ladder-with-sharpen` | 313.2 ms | 192.1 ms | −38.7% | ✓ / ✓ |
+| B5 `alpha-jpeg-bg-sharpen` | 401.6 ms | 286.1 ms | −28.8% | ✓ / ✓ |
+
+Output quality/bytes can differ within budget because the heuristic selects a different fitting quality (B2 q 0.21→0.20 / 252,738→238,304 B; B3 bytes identical 261,016 B at q 0.2126; B4 bytes identical 51,234 B; B5 153,279→134,935 B). B5 transparent-area background remains pure white (min channel 255). Fixtures, baseline JSON and `--out` / `--compare` usage are in `bench/README.md`.
+
+### Tests
+- New suites: `capability-cache.spec.ts` (5), `dimension-surface-cache.spec.ts` (12 — reuse/release/dispose + spy integration on both ladders), `target-size-estimator.spec.ts` (13 — estimator math/clamps/fallback, 2–3 probe convergence, fast-fail, early exit, non-monotonic safety, highest-quality pick), `heic-internal.spec.ts` (7 — internal bitmap result, zero JPEG-0.95 intermediate, public wrapper close-on-throw), `rpc-transfer.spec.ts` (2), plus worker pre-decoded bitmap cases (+2) and browser `surfaceReuseProbe` (maxSizeMB + sharpen 0.5 + backgroundColor) on Chromium, Firefox and WebKit.
+- Suite: **434 passed / 5 skipped / 46 files** — Statements 83.92% · Branches 78.65% · Functions 90.95% · Lines 86.60%.
+- Gates: lint / `typecheck:test` clean · size-limit 14.71/20 kB main · 5.25/6 kB worker · browser smoke 17/17 · worker deep-check 12/12 · matrix 16/16 · all 5 framework examples (incl. Angular CLI hostile bundler) build.
 
 ## [1.6.0] - 2026-12-23
 

@@ -178,6 +178,113 @@ export function fillBackground(
 }
 
 /**
+ * v1.6.2: Fill the background BEHIND already-drawn (and possibly sharpened)
+ * pixels, opaque formats only. Uses `destination-over` so the alpha channel of
+ * the sharpened image stays untouched while transparent pixels receive the
+ * caller's background color — the same final composite as fill-then-draw for
+ * unsharpened images, but sharpening never sees the background color (no halo
+ * around transparent edges).
+ */
+export function fillBackgroundBehind(
+  ctx: Any2DContext,
+  width: number,
+  height: number,
+  mimeType: string,
+  backgroundColor?: string,
+): void {
+  if (!backgroundColor || !OPAQUE_MIME_TYPES.has(mimeType)) return;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = backgroundColor;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
+export interface SurfaceEncodeOptions {
+  mimeType: string;
+  colorSpace: ColorSpace;
+  /** v1.3.3 unsharp-mask strength; applied once per dimension, before encoding. */
+  sharpen?: number;
+  /** v1.6.0 background composite (opaque formats only), applied behind pixels. */
+  backgroundColor?: string;
+}
+
+export interface PreparedSurface<C extends AnyCanvas = AnyCanvas> {
+  width: number;
+  height: number;
+  canvas: C;
+}
+
+/**
+ * v1.6.2 — Reusable per-dimension encode surface for the target-size ladder.
+ *
+ * The binary search runs up to ~8 quality probes at the SAME (w, h). Preparing
+ * the surface once per dimension (resize draw + sharpen + background composite)
+ * and only calling `convertToBlob()` / `toBlob()` for each probe removes the
+ * repeated canvas allocation and the repeated 5-canvas unsharp mask (the most
+ * expensive part of a `maxSizeMB` compress).
+ *
+ * Chrome-149 safety: never calls `transferToImageBitmap()` on the cached
+ * surface; probes run sequentially (ladder awaits each encode); the backing
+ * store is released (`width = 0; height = 0`) on dimension change and in
+ * `dispose()` so GPU texture memory is returned promptly.
+ */
+export class DimensionSurfaceCache<C extends AnyCanvas = AnyCanvas> {
+  private current: PreparedSurface<C> | null = null;
+
+  constructor(
+    private readonly prepare: (
+      width: number,
+      height: number,
+      opts: SurfaceEncodeOptions,
+    ) => C,
+    private readonly encode: (
+      canvas: C,
+      mimeType: string,
+      quality: number,
+    ) => Promise<Blob | null>,
+  ) {}
+
+  /** Prepare (if the dimension changed) then encode at `quality`. Never throws:
+   *  a failed prepare/encode yields null, matching the ladder's old contract. */
+  async encodeAt(
+    width: number,
+    height: number,
+    quality: number,
+    opts: SurfaceEncodeOptions,
+  ): Promise<Blob | null> {
+    try {
+      if (!this.current || this.current.width !== width || this.current.height !== height) {
+        this.releaseCurrent();
+        const canvas = this.prepare(width, height, opts);
+        this.current = { width, height, canvas };
+      }
+      return await this.encode(this.current.canvas, opts.mimeType, quality);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Release the cached surface. Idempotent — call from a finally block. */
+  dispose(): void {
+    this.releaseCurrent();
+  }
+
+  private releaseCurrent(): void {
+    if (this.current) {
+      try {
+        this.current.canvas.width = 0;
+        this.current.canvas.height = 0;
+      } catch {
+        // Detached / already-released canvas — nothing to free.
+      }
+      this.current = null;
+    }
+  }
+}
+
+/**
  * Fill the background (opaque formats only) then draw `source` 1:1 at
  * (0, 0, width, height).
  */
