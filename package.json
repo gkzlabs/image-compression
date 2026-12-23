@@ -93,9 +93,9 @@
     "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
     "playwright-core": "^1.66.1",
-    "puppeteer": "^25.19.0",
+    "puppeteer": "^26.3.0",
     "size-limit": "^14.3.0",
-    "typescript": "^5.4.0",
+    "typescript": "^6.0.3",
     "vitest": "^5.1.0"
   }
 }
