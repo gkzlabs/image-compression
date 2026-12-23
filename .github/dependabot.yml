@@ -23,6 +23,10 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+      # Pinned on purpose: @napi-rs/canvas > 1.0.10 weakens the sharpen edge halo
+      # and fails src/worker-v133.spec.ts. Re-measure the halo on a real panel
+      # before lifting the pin (see .hermes_memory/known-issues.md).
+      - dependency-name: '@napi-rs/canvas'
 
   - package-ecosystem: 'github-actions'
     directory: '/'
@@ -33,3 +37,10 @@ updates:
       - 'ci'
     commit-message:
       prefix: 'ci(actions)'
+    groups:
+      # Every github/codeql-action/* step in a workflow must run the SAME
+      # version, so init/analyze/upload-sarif must be bumped together — a
+      # split PR fails CodeQL with "must use the same version".
+      codeql-action:
+        patterns:
+          - 'github/codeql-action*'
