@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.2] - 2026-12-23
+
+> **Phase 2 optimization — runtime hot path (no API change).**
+
+### Changed
+- **Target-size ladder reuses one encode surface per dimension** (`DimensionSurfaceCache` in `src/canvas-utils.ts`) — both the Worker ladder (`encodeWithTargetSize`) and the main-thread ladder (`reachTargetSize`) now prepare the `(w, h)` surface once (resize draw + sharpen + background composite) and only re-run `convertToBlob()` / `toBlob()` for each quality probe in the binary search (previously every probe allocated a fresh canvas, redrew, and re-ran `sharpenInPlace()` with its 5 scratch canvases).
+- **Chrome-149 safety:** the cached surface never calls `transferToImageBitmap()`; probes stay sequential; backing stores are released (`canvas.width = 0; canvas.height = 0`) on dimension change and in a `finally` block.
+- **Sharpen + `backgroundColor` order:** shrink the alpha-carrying pixels, then composite the background **behind** them with `destination-over` (`fillBackgroundBehind`) so a JPEG background never bleeds into the unsharp mask at transparent edges. Output parity for opaque images is unchanged; B5 (alpha JPEG + background + sharpen) bytes move slightly by design while the transparent area stays pure white.
+- New benchmark `bench/target-size-bench.mjs` (5 high-entropy cases B1–B5, p50/p95 + output parity, deterministic xorshift32 fixtures, `--out` / `--compare`), baseline saved at `bench/baseline-v1.6.0.json` (main `bebe12b`, Chrome 159, 10 measured runs).
+  Measured (p50, before → after): B1 166 → 161.5 ms (−2.7%), B2 287.1 → 293.8 ms (+2.3%), B3 339.2 → 326.3 ms (−3.8%), B4 313.2 → 276.7 ms (−11.7%), B5 401.6 → 382.0 ms (−4.9%). Output parity (dims / targetMet / outputQuality, bytes for B1–B4) exact; B5 transparent background min channel 255 both.
+  Note: the expected 30–50% win on B3 did not materialise on Chrome 159 because the unsharp mask itself costs only ~15% of that case (JPEG decode + ~8 encodes dominate); the surface-reuse + once-per-dimension sharpen win was verified structurally in `src/dimension-surface-cache.spec.ts`.
+- Tests: `src/dimension-surface-cache.spec.ts` (12 tests) — cache reuse/release/dispose semantics, `fillBackgroundBehind`, and spy-based integration proving one canvas per dimension with sequential probes + released backing stores for both Worker and main-thread ladders.
+- Browser smoke + matrix: new `surfaceReuseProbe` case (`maxSizeMB` + `sharpen: 0.5` + `backgroundColor: '#ffffff'`) passes on Chromium, Firefox and WebKit.
+
 ## [1.6.1] - 2026-12-23
 
 > **Build & package optimization — no runtime API changes.**

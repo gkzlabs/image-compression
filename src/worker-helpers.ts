@@ -9,7 +9,13 @@
  */
 
 import type { ColorSpace } from './types';
-import { createCanvas2D, decodeImageBitmap, fillBackground } from './canvas-utils';
+import {
+  createCanvas2D,
+  decodeImageBitmap,
+  DimensionSurfaceCache,
+  fillBackground,
+  fillBackgroundBehind,
+} from './canvas-utils';
 import type { ExifOrientation } from './exif';
 import { shrinkToTargetSize } from './target-size';
 import type { TargetSizeLadderOptions, TargetSizeLadderResult } from './target-size';
@@ -986,16 +992,13 @@ export async function encodeWithTargetSize(
   const sharpen = transform?.sharpen;
   const cs = transform?.colorSpace ?? 'srgb';
   const backgroundColor = transform?.backgroundColor;
-  return shrinkToTargetSize(source, width, height, format, quality, targetBytes, (w, h, q) =>
-    new Promise<Blob | null>((resolve) => {
-      const { canvas: stepCanvas, ctx } = createCanvas2D(w, h, cs);
+  // v1.6.2: prepare the (resize + transform + sharpen + background) surface
+  // ONCE per dimension; the quality binary search only re-encodes that canvas.
+  const surfaceCache = new DimensionSurfaceCache<OffscreenCanvas>(
+    (w, h, opts) => {
+      const { canvas: stepCanvas, ctx } = createCanvas2D(w, h, opts.colorSpace);
       const canvas = stepCanvas as OffscreenCanvas;
-      if (!ctx) {
-        resolve(null);
-        return;
-      }
-      // v1.6.0: every ladder encode re-fills the background (JPEG only).
-      fillBackground(ctx, w, h, format, backgroundColor);
+      if (!ctx) throw new Error('Canvas2D context unavailable');
       if (useTransform) {
         drawTransformed(ctx, source, w, h, transform);
       } else {
@@ -1003,16 +1006,38 @@ export async function encodeWithTargetSize(
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(source, 0, 0, w, h);
       }
-      // v1.3.3: every ladder step re-draws the source, so it must re-apply the
-      // sharpen too — otherwise a maxSizeMB re-encode silently returns the
-      // unsharpened image, the same class of bug drawTransformed() fixed for
-      // rotate/mirror in v1.3.1.
-      if (sharpen !== undefined && sharpen > 0) {
-        sharpenInPlace(ctx, sharpen, w, h, cs);
+      // v1.3.3: `maxSizeMB` re-encodes from the raw source bitmap, so the
+      // sharpen must be re-applied — now once per dimension (not per probe).
+      // v1.6.2 order: sharpen the alpha-carrying pixels first, then composite
+      // the background BEHIND them (destination-over) so a JPEG background
+      // never bleeds into the unsharp mask around transparent edges.
+      if (opts.sharpen !== undefined && opts.sharpen > 0) {
+        sharpenInPlace(ctx, opts.sharpen, w, h, opts.colorSpace);
       }
-      canvas.convertToBlob({ type: format, quality: q }).then(resolve).catch(() => resolve(null));
-    }),
-    ladder,
+      fillBackgroundBehind(ctx, w, h, opts.mimeType, opts.backgroundColor);
+      return canvas;
+    },
+    (canvas, mimeType, q) => canvas.convertToBlob({ type: mimeType, quality: q }),
   );
+  try {
+    return await shrinkToTargetSize(
+      source,
+      width,
+      height,
+      format,
+      quality,
+      targetBytes,
+      (w, h, q) =>
+        surfaceCache.encodeAt(w, h, q, {
+          mimeType: format,
+          colorSpace: cs,
+          sharpen,
+          backgroundColor,
+        }),
+      ladder,
+    );
+  } finally {
+    surfaceCache.dispose();
+  }
 }
 
