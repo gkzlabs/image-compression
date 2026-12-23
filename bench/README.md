@@ -89,7 +89,7 @@ The "Speedup vs canvas-main" table is a relative comparison. Note that for small
 
 Use the benchmark to detect **regressions** (sudden 2-3x slowdown) more than to compare absolute speeds.
 
-## Target-size ladder benchmark (v1.6.2)
+## Target-size ladder benchmark (v1.6.1)
 
 `bench/target-size-bench.mjs` measures the #5 canvas-reuse + #6 sharpen-cache optimization with five deterministic high-entropy cases generated in-page (xorshift32):
 
@@ -109,4 +109,4 @@ node bench/target-size-bench.mjs --compare bench/baseline-v1.6.0.json  # A/B com
 
 Defaults: 2 warmup + 10 measured runs per case (override with `TS_BENCH_WARMUP` / `TS_BENCH_MEASURED`), Chromium via puppeteer (`PUPPETEER_EXECUTABLE_PATH` optional). Output JSON stores p50/p95, path, bytes, dims, `outputQuality`, `targetMet` and (B5) the mean/min channel of the transparent background region. `--compare` prints Δp50/Δp95, output parity and the acceptance gates (B1 ±5%, B3 ≥30% faster, parity B1–B4 bytes exact).
 
-Baseline committed at `bench/baseline-v1.6.0.json` (main `bebe12b`, Chrome 159, 10 runs). v1.6.2 final comparison (surface reuse + sharpen cache + log-linear quality search): **B1 −2.8% · B2 −34.9% · B3 −45.9% · B4 −38.7% · B5 −28.8%**; dims/`targetMet` identical, B5 background min channel 255. Acceptance: B1 ±5% PASS, B3 ≥30% PASS; quality/bytes differ slightly within budget because the new search selects a different fitting quality (B1–B4 original-byte parity is not expected after the search change — B4 bytes identical, B2/B5 smaller). The earlier Phase-2-only run was B3 −3.8% (sharpen cache alone was small; the search reduction is what unlocked the ≥30% win).
+Baseline committed at `bench/baseline-v1.6.0.json` (main `bebe12b`, Chrome 159, 10 runs). v1.6.1 final comparison (surface reuse + sharpen cache + log-linear quality search): **B1 −2.8% · B2 −34.9% · B3 −45.9% · B4 −38.7% · B5 −28.8%**; dims/`targetMet` identical, B5 background min channel 255. Acceptance: B1 ±5% PASS, B3 ≥30% PASS; quality/bytes differ slightly within budget because the new search selects a different fitting quality (B1–B4 original-byte parity is not expected after the search change — B4 bytes identical, B2/B5 smaller). The earlier Phase-2-only run was B3 −3.8% (sharpen cache alone was small; the search reduction is what unlocked the ≥30% win).
