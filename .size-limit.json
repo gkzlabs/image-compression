@@ -2,11 +2,11 @@
   {
     "name": "@gkzlabs/image-compression (main bundle)",
     "path": "dist/index.js",
-    "limit": "70 KB"
+    "limit": "20 KB"
   },
   {
     "name": "@gkzlabs/image-compression/worker",
     "path": "dist/worker.js",
-    "limit": "10 KB"
+    "limit": "6 KB"
   }
 ]

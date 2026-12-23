@@ -59,6 +59,10 @@ const workerResult = await build({
   platform: 'browser',
   external: ['heic2any'],
   sourcemap: false,
+  // v1.6.1: minify the shipped artifact; keepNames keeps class/function names
+  // in stack traces (CompressionError.name is set explicitly regardless).
+  minify: true,
+  keepNames: true,
 });
 
 // Save standalone worker.js (kept for @gkzlabs/image-compression/worker exports)
@@ -88,7 +92,8 @@ await build({
   // esbuild must not try to resolve it here: the package is optional.
   external: ['heic2any'],
   sourcemap: true,
-  minify: false,
+  minify: true,
+  keepNames: true,
 });
 
 // Step 4: ESM — rewrite relative imports to .js extensions (Node ESM requirement)
@@ -121,7 +126,8 @@ await build({
   // consumer's bundler (or absent), never by our build.
   external: ['heic2any'],
   sourcemap: true,
-  minify: false,
+  minify: true,
+  keepNames: true,
 });
 const cjsFile = `${outdir}/index.cjs`;
 let cjsSrc = readFileSync(cjsFile, 'utf8');

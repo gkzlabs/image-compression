@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.1] - 2026-12-23
+
+> **Build & package optimization — no runtime API changes.**
+
+### Changed
+- **Minified bundles** (`minify: true` + `keepNames: true` in `scripts/build.mjs` for ESM, CJS and the standalone worker): main brotlied **23.5 → 13.8 kB** (−41%), worker **6.8 → 4.6 kB** (−32%); raw main 110 → 45.7 kB. Source maps remain generated locally for debugging.
+- **`emitDeclarationOnly: true`** in `tsconfig.build.json`: stops tsc emitting duplicate per-file `.js` artifacts into `dist/` (~203 kB removed); only `index.js`, `index.cjs`, `worker.js` + declarations are published.
+- **Source maps no longer shipped in the npm tarball** (`"!dist/**/*.map"` in `files`): unpacked package **1.44 MB / 76 files → 334 kB / 26 files**.
+- **Module-level capability cache**: `detectCapabilities()` and the worker capability probe are now shared across `ImageCompression` instances instead of re-probed (and re-spawning a probe Worker) per instance. Failed/timed-out probes are not cached (next instance retries); `resetCapabilitiesCache()` is an internal test hook (not exported from the package index).
+- **size-limit budgets tightened** to match: main 70 → 20 KB, worker 10 → 6 KB.
+
 ## [1.6.0] - 2026-12-23
 
 > **Additive Minor Release** — Fully backward compatible with `v1.5.x` APIs, defaults, and TypeScript `< 5.2` consumers. (Exhaustive switches on `CompressionErrorCode` should handle the new `'ANIMATED_IMAGE'` code; mock literals typed `PictureSet` must add `revoked: boolean`.)
