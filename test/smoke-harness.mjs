@@ -549,6 +549,79 @@ export function installSmokeApi() {
     },
 
     /**
+     * v2.0.1: pixel parity for the initialBase reuse path — transparent PNG →
+     * JPEG + sharpen > 0 + backgroundColor + mirror + maxSizeMB. The output
+     * with maxSizeMB (reusing the initial transform encode) must be byte-identical
+     * to the no-maxSizeMB run, with mirrored red half and white transparent side.
+     */
+    async ladderParityProbe({ forcePath = 'offscreen-worker' } = {}) {
+      const svc = new ImageCompression();
+      try {
+        const c = document.createElement('canvas');
+        c.width = 96;
+        c.height = 96;
+        const ctx = c.getContext('2d');
+        // left half opaque red, right half transparent → mirrored to right after flip
+        ctx.fillStyle = '#e02020';
+        ctx.fillRect(0, 0, 48, 96);
+        const png = await new Promise((r) => c.toBlob(r, 'image/png'));
+        const file = new File([png], 'parity.png', { type: 'image/png' });
+        const base = {
+          format: 'image/jpeg',
+          sharpen: 0.6,
+          backgroundColor: '#ffffff',
+          mirror: 'horizontal',
+          quality: 0.85,
+          forcePath,
+        };
+        const a = await svc.compress(file, { ...base, maxSizeMB: 2 });
+        const b = await svc.compress(file, base);
+        const ua = new Uint8Array(await a.file.arrayBuffer());
+        const ub = new Uint8Array(await b.file.arrayBuffer());
+        const sameBytes = ua.length === ub.length && ua.every((v, i) => v === ub[i]);
+        const bmp = await createImageBitmap(a.file);
+        const rc = document.createElement('canvas');
+        rc.width = bmp.width;
+        rc.height = bmp.height;
+        const rctx = rc.getContext('2d');
+        rctx.drawImage(bmp, 0, 0);
+        const px = (x, y) => Array.from(rctx.getImageData(x, y, 1, 1).data);
+        const corner = px(0, 0);
+        const left = px(24, 48);
+        const right = px(72, 48);
+        bmp.close();
+        const white = (p) => p[0] > 200 && p[1] > 200 && p[2] > 200;
+        const red = (p) => p[0] > 150 && p[1] < 110 && p[2] < 110;
+        return {
+          ok:
+            a.path === forcePath &&
+            b.path === forcePath &&
+            a.width === 96 &&
+            a.height === 96 &&
+            a.targetMet === true &&
+            ua.length > 0 &&
+            sameBytes &&
+            white(corner) &&
+            white(left) &&
+            red(right),
+          path: a.path,
+          width: a.width,
+          height: a.height,
+          bytes: ua.length,
+          sameBytes,
+          targetMet: a.targetMet,
+          corner,
+          left,
+          right,
+        };
+      } catch (err) {
+        return { ok: false, message: err instanceof Error ? err.message : String(err) };
+      } finally {
+        svc.dispose();
+      }
+    },
+
+    /**
      * v1.3.3: sharpen runs in the Worker — browser-side evidence.
      *
      * Compresses the same synthetic step-edge image twice (sharpen 0 vs N) with a

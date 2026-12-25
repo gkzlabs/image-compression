@@ -989,6 +989,8 @@ export async function encodeWithTargetSize(
     backgroundColor?: string;
   },
   ladder?: TargetSizeLadderOptions,
+  /** v2.0.1 perf: blob already encoded at (width×height, baseQuality) — reused as probe #1. */
+  initialBlob?: Blob,
 ): Promise<TargetSizeLadderResult | null> {
   const targetBytes = maxMB * 1024 * 1024;
   const useTransform = transform !== undefined && (transform.rotate !== undefined || transform.mirror !== undefined);
@@ -1038,6 +1040,7 @@ export async function encodeWithTargetSize(
           backgroundColor,
         }),
       ladder,
+      initialBlob,
     );
   } finally {
     surfaceCache.dispose();

@@ -253,8 +253,12 @@ export async function searchQualityAtDimension(
   minQ: number,
   baseQ: number,
   maxProbes = 6,
+  initialBase?: Blob,
 ): Promise<QualityProbePoint | null> {
-  const baseBlob = await encode(baseQ);
+  // v2.0.1 perf: the caller may already have encoded the base quality for the
+  // same pixels (the worker's initial encode) — reuse it as probe #1 instead
+  // of encoding the identical frame twice.
+  const baseBlob = initialBase ?? (await encode(baseQ));
   if (!baseBlob) return null;
   if (baseBlob.size <= targetBytes) {
     return { q: baseQ, bytes: baseBlob.size, blob: baseBlob };
@@ -310,6 +314,8 @@ export async function shrinkToTargetSize(
   targetBytes: number,
   encodeAt: (w: number, h: number, q: number) => Promise<Blob | null>,
   opts: TargetSizeLadderOptions = {},
+  /** v2.0.1 perf: blob already encoded at (source dims, baseQuality) — reused as the first probe. */
+  initialBase?: Blob,
 ): Promise<TargetSizeLadderResult | null> {
   // PNG is lossless — quality is ignored by every encoder. Dimension ladder only.
   const usesBinarySearch = format !== 'image/png';
@@ -349,13 +355,18 @@ export async function shrinkToTargetSize(
     };
   };
 
+  let initialProbe = initialBase;
   for (const dimScale of dimLadder) {
     const w = Math.max(1, Math.round(sourceW * dimScale));
     const h = Math.max(1, Math.round(sourceH * dimScale));
+    // The pre-encoded blob is only valid for the first ladder step (full
+    // dimensions at baseQuality); later dimensions must encode fresh.
+    const reuse = initialProbe;
+    initialProbe = undefined;
 
     // PNG: single encode at this dim (quality ignored).
     if (!usesBinarySearch) {
-      const blob = await run(w, h, 0.92);
+      const blob = reuse ?? (await run(w, h, 0.92));
       if (blob) {
         consider(blob, w, h);
         if (blob.size <= targetBytes) return best;
@@ -365,7 +376,10 @@ export async function shrinkToTargetSize(
 
     // v1.6.3: log-ratio first guess → bracketed log-linear secant → early-exit
     // band (≤6 probes incl. caller quality; old binary search spent up to 8).
-    let lowestFailed: { blob: Blob; q: number } | null = null;
+    // v2.0.1: if the reused initialBase is already too big, count it as failed
+    // candidate too — parity with the previous baseQuality-probe behavior.
+    let lowestFailed: { blob: Blob; q: number } | null =
+      reuse && reuse.size > targetBytes ? { blob: reuse, q: baseQuality } : null;
     const hit = await searchQualityAtDimension(
       async (q) => {
         const blob = await run(w, h, q);
@@ -380,6 +394,7 @@ export async function shrinkToTargetSize(
       floor,
       baseQuality,
       6,
+      reuse,
     );
 
     if (hit) {

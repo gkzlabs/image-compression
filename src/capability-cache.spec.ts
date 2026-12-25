@@ -114,6 +114,19 @@ describe('module-level capability cache (v1.6.1)', () => {
     expect(getWorker).toHaveBeenCalledTimes(2);
   });
 
+  it('dedupes concurrent format probes across instances (v2.0.1 in-flight Promise)', async () => {
+    const spy = vi.spyOn(OffscreenCanvas.prototype, 'convertToBlob');
+    const a = new ImageCompression();
+    const b = new ImageCompression();
+    const [fa, fb] = await Promise.all([
+      a.resolveOutputFormat('image/jpeg'),
+      b.resolveOutputFormat('image/jpeg'),
+    ]);
+    expect(fa).toBe('image/jpeg');
+    expect(fb).toBe('image/jpeg');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it('resetCapabilitiesCache() forces a fresh detect on the next instance', async () => {
     const a = new ImageCompression();
     await a.getCapabilities();

@@ -494,6 +494,50 @@ async function main() {
     } else {
       record('v1.6.2 ladder surface reuse (maxSizeMB + sharpen + bg)', 'FAIL', JSON.stringify(surface).slice(0, 220));
     }
+
+    // v2.0.1 — initialBase reuse pixel parity (transparent PNG → JPEG, sharpen, bg, mirror, maxSizeMB)
+    const parity = await page.evaluate(
+      (timeoutMs) =>
+        Promise.race([
+          window.__icSmoke.ladderParityProbe(),
+          new Promise((resolve) => setTimeout(() => resolve({ hung: true }), timeoutMs)),
+        ]),
+      CASE_TIMEOUT_MS,
+    );
+    if (parity.hung) {
+      record('v2.0.1 initialBase pixel parity (mirror + sharpen + bg)', 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);
+    } else if (parity.ok) {
+      record(
+        'v2.0.1 initialBase pixel parity (mirror + sharpen + bg)',
+        'PASS',
+        `path=${parity.path} ${parity.width}x${parity.height} byte-identical=${parity.sameBytes} ` +
+          `corner rgb(${parity.corner.slice(0, 3).join(',')}) left rgb(${parity.left.slice(0, 3).join(',')}) right rgb(${parity.right.slice(0, 3).join(',')})`,
+      );
+    } else {
+      record('v2.0.1 initialBase pixel parity (mirror + sharpen + bg)', 'FAIL', JSON.stringify(parity).slice(0, 260));
+    }
+
+    // v2.0.1 — same parity probe on the main-thread canvas-main path
+    const parityMain = await page.evaluate(
+      (timeoutMs) =>
+        Promise.race([
+          window.__icSmoke.ladderParityProbe({ forcePath: 'canvas-main' }),
+          new Promise((resolve) => setTimeout(() => resolve({ hung: true }), timeoutMs)),
+        ]),
+      CASE_TIMEOUT_MS,
+    );
+    if (parityMain.hung) {
+      record('v2.0.1 initialBase pixel parity main (mirror + sharpen + bg)', 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);
+    } else if (parityMain.ok) {
+      record(
+        'v2.0.1 initialBase pixel parity main (mirror + sharpen + bg)',
+        'PASS',
+        `path=${parityMain.path} ${parityMain.width}x${parityMain.height} byte-identical=${parityMain.sameBytes} ` +
+          `corner rgb(${parityMain.corner.slice(0, 3).join(',')}) left rgb(${parityMain.left.slice(0, 3).join(',')}) right rgb(${parityMain.right.slice(0, 3).join(',')})`,
+      );
+    } else {
+      record('v2.0.1 initialBase pixel parity main (mirror + sharpen + bg)', 'FAIL', JSON.stringify(parityMain).slice(0, 260));
+    }
   } finally {
     await browser.close();
     server.close();

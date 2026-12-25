@@ -19,7 +19,7 @@
  */
 import { afterEach, describe, it, expect } from 'vitest';
 import { createCanvas, type Canvas } from '@napi-rs/canvas';
-import { ImageCompression } from './service';
+import { ImageCompression, resetCapabilitiesCache, sharedFormatSupportCache } from './service';
 import type { CompressionResult, CompressionPath } from './types';
 
 /**
@@ -94,6 +94,23 @@ function makeResult(
   };
 }
 
+/** Build a result whose file really is `size` bytes (padded JPEG) — v2.0.1 reuse fixture. */
+function makePaddedResult(
+  blob: Blob,
+  width: number,
+  height: number,
+  path: CompressionPath = 'webcodecs-worker',
+  mimeType = 'image/jpeg',
+  size = 500 * 1024,
+): CompressionResult {
+  const padded = new File(
+    [blob, new Uint8Array(Math.max(0, size - blob.size))],
+    'result.jpg',
+    { type: blob.type },
+  );
+  return makeResult(padded, width, height, path, mimeType);
+}
+
 afterEach(() => {
   // Restore any mocked toBlob between tests
 });
@@ -137,6 +154,34 @@ describe('v0.11.0 reachTargetSize (maxSizeMB)', () => {
   });
 
   describe('quality ladder (same dimensions)', () => {
+    it('reuses result.file as the base probe — no duplicate baseQuality toBlob (v2.0.1)', async () => {
+      const calls: Array<[number, number, number | undefined]> = [];
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const proto = HTMLCanvasElement.prototype as any;
+      const orig = proto.toBlob;
+      proto.toBlob = function (
+        this: HTMLCanvasElement,
+        callback: (blob: Blob | null) => void,
+        type?: string,
+        quality?: number,
+      ): void {
+        calls.push([this.width || 1, this.height || 1, quality]);
+        callback(new Blob([new Uint8Array(100 * 1024 * (quality ?? 0.85))], { type: type || 'image/jpeg' }));
+      };
+      try {
+        const blob = makeJpegBlob(400, 400);
+        const result = makeResult(blob, 400, 400);
+        result.compressedSize = blob.size;
+        // Target 1KB is far below the base blob → ladder runs at least one probe.
+        const out = await ImageCompression.reachTargetSize(result, { maxSizeMB: 1 / 1024 });
+        expect(out.compressedSize).toBeGreaterThan(0);
+        expect(calls.length).toBeGreaterThan(0);
+        expect(calls.some(([w, h, q]) => w === 400 && h === 400 && q === 0.85)).toBe(false);
+      } finally {
+        proto.toBlob = orig;
+      }
+    });
+
     it('steps quality down at the SAME dims until target is met', async () => {
       // size = base * quality → quality ladder is the only lever that fits
       const BASE = 100 * 1024; // "100KB" at quality 1.0
@@ -183,10 +228,9 @@ describe('v0.11.0 reachTargetSize (maxSizeMB)', () => {
       const restore = mockToBlob((w) => w * 256);
       try {
         const blob = makeJpegBlob(600, 600);
-        const result = makeResult(blob, 600, 600);
-        // Simulate a big cascade output (the real noise blob is tiny) so the
-        // early-return `compressedSize <= target` doesn't fire before the ladder.
-        result.compressedSize = 500 * 1024;
+        // v2.0.1: result.file is really oversized (padded JPEG), so the reused
+        // initialBase can't short-circuit the dimension ladder.
+        const result = makePaddedResult(blob, 600, 600);
         // 600*256 = 153.6KB. Target 100KB → need width ≤ 400 (0.6 → 360*256=92KB)
         const targetMB = 100 / 1024;
         const out = await ImageCompression.reachTargetSize(result, { maxSizeMB: targetMB });
@@ -208,8 +252,7 @@ describe('v0.11.0 reachTargetSize (maxSizeMB)', () => {
       const restore = mockToBlob((w) => w * 300);
       try {
         const blob = makeJpegBlob(400, 400);
-        const result = makeResult(blob, 400, 400, 'webcodecs-worker', 'image/png');
-        result.compressedSize = 500 * 1024;
+        const result = makePaddedResult(blob, 400, 400, 'webcodecs-worker', 'image/png');
         // 400*300 = 120KB → target 60KB needs width ≤ 200 (0.5 scale)
         const targetMB = 60 / 1024;
         const out = await ImageCompression.reachTargetSize(result, { maxSizeMB: targetMB });
@@ -231,8 +274,7 @@ describe('v0.11.0 reachTargetSize (maxSizeMB)', () => {
       const restore = mockToBlob((w) => Math.max(20 * 1024, w * 100));
       try {
         const blob = makeJpegBlob(500, 500);
-        const result = makeResult(blob, 500, 500);
-        result.compressedSize = 500 * 1024;
+        const result = makePaddedResult(blob, 500, 500);
         const out = await ImageCompression.reachTargetSize(result, { maxSizeMB: 1 / 1024 });
 
         // Still returns a valid smaller result (smallest achievable = 20KB floor)
@@ -252,8 +294,7 @@ describe('v0.11.0 reachTargetSize (maxSizeMB)', () => {
       const restore = mockToBlob((w, h, q) => BASE * (q ?? 0.85));
       try {
         const blob = makeJpegBlob(300, 300);
-        const result = makeResult(blob, 300, 300);
-        result.compressedSize = 500 * 1024;
+        const result = makePaddedResult(blob, 300, 300);
         const out = await ImageCompression.reachTargetSize(result, { maxSizeMB: 50 / 1024 });
         expect(out.file).toBeInstanceOf(File);
         expect(out.file.name.endsWith('.jpg')).toBe(true);
@@ -268,6 +309,10 @@ describe('v0.11.0 reachTargetSize (maxSizeMB)', () => {
 });
 
 describe('v0.11.0 resolveOutputFormat (AVIF/WebP fallback)', () => {
+  afterEach(() => {
+    resetCapabilitiesCache();
+  });
+
   it('returns the requested format when encodable', async () => {
     const svc = new ImageCompression();
     const jpeg = await svc.resolveOutputFormat('image/jpeg');
@@ -277,25 +322,23 @@ describe('v0.11.0 resolveOutputFormat (AVIF/WebP fallback)', () => {
   it('falls back to webp when avif requested but unsupported', async () => {
     const svc = new ImageCompression();
     // Simulate: avif unsupported, webp supported
-    svc['formatSupportCache'].set('image/avif', false);
+    sharedFormatSupportCache.set('image/avif', false);
     const out = await svc.resolveOutputFormat('image/avif');
     expect(out).toBe('image/webp');
   });
 
   it('falls back to jpeg when neither avif nor webp is encodable', async () => {
     const svc = new ImageCompression();
-    const cache = svc['formatSupportCache'];
-    cache.set('image/avif', false);
-    cache.set('image/webp', false);
+    sharedFormatSupportCache.set('image/avif', false);
+    sharedFormatSupportCache.set('image/webp', false);
     const out = await svc.resolveOutputFormat('image/avif');
     expect(out).toBe('image/jpeg');
   });
 
   it('caches probe results (no repeated probing)', async () => {
     const svc = new ImageCompression();
-    const cache = svc['formatSupportCache'];
-    cache.set('image/webp', true);
+    sharedFormatSupportCache.set('image/webp', true);
     await svc.resolveOutputFormat('image/avif');
-    expect(cache.get('image/avif')).toBeDefined();
+    expect(sharedFormatSupportCache.get('image/avif')).toBeDefined();
   });
 });

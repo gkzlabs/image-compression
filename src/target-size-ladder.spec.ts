@@ -120,6 +120,45 @@ describe('shrinkToTargetSize (canvas-agnostic ladder)', () => {
     expect(result!.blob.size).toBeLessThanOrEqual(5000);
   });
 
+  it('reuses a pre-encoded base blob as probe #1 (v2.0.1 perf)', async () => {
+    const bitmap = makeBitmap(100, 100);
+    let calls = 0;
+    const pre = new Blob([new Uint8Array(100)], { type: 'image/jpeg' });
+    const result = await shrinkToTargetSize(
+      bitmap, 100, 100, 'image/jpeg', 0.85, 1024,
+      () => {
+        calls++;
+        return Promise.resolve(new Blob([new Uint8Array(999)], { type: 'image/jpeg' }));
+      },
+      {},
+      pre,
+    );
+    expect(result).not.toBeNull();
+    expect(result!.blob).toBe(pre);
+    expect(result!.width).toBe(100);
+    expect(calls).toBe(0);
+  });
+
+  it('does not re-encode baseQuality when the reused base blob is too big', async () => {
+    const bitmap = makeBitmap(100, 100);
+    const qualities: number[] = [];
+    const pre = new Blob([new Uint8Array(200)], { type: 'image/jpeg' });
+    const result = await shrinkToTargetSize(
+      bitmap, 100, 100, 'image/jpeg', 0.85, 50,
+      (_w, _h, q) => {
+        qualities.push(q);
+        return Promise.resolve(new Blob([new Uint8Array(Math.max(1, Math.round(q * 200)))], { type: 'image/jpeg' }));
+      },
+      {},
+      pre,
+    );
+    expect(result).not.toBeNull();
+    expect(result!.blob.size).toBeLessThanOrEqual(50);
+    // The ladder skips its own baseQuality probe (6 total probes → at most 5 encodes)
+    expect(qualities.length).toBeLessThanOrEqual(5);
+    expect(qualities).not.toContain(0.85);
+  });
+
   it('returns the smallest achievable when target is physically unreachable', async () => {
     const bitmap = makeBitmap(100, 100);
     // Impossible target: even the smallest possible output exceeds it.
@@ -139,6 +178,31 @@ describe('encodeWithTargetSize (worker OffscreenCanvas adapter)', () => {
     expect(result!.blob).toBeInstanceOf(Blob);
     expect(result!.width).toBeGreaterThan(0);
     expect(result!.height).toBeGreaterThan(0);
+  });
+
+  it('considers the reused initialBase as a failed candidate when all probes fail (v2.0.1)', async () => {
+    const bitmap = makeBitmap(100, 100);
+    const pre = new Blob([new Uint8Array(500)], { type: 'image/jpeg' });
+    const result = await shrinkToTargetSize(
+      bitmap, 100, 100, 'image/jpeg', 0.85, 100,
+      () => Promise.resolve(null),
+      {},
+      pre,
+    );
+    expect(result).not.toBeNull();
+    expect(result!.blob).toBe(pre);
+    expect(result!.quality).toBe(0.85);
+    expect(result!.met).toBe(false);
+  });
+
+  it('uses a pre-encoded initial blob as the first ladder probe (v2.0.1 perf)', async () => {
+    const bitmap = makeBitmap(200, 200);
+    const pre = new Blob([new Uint8Array(64)], { type: 'image/jpeg' });
+    const result = await encodeWithTargetSize(bitmap, 'image/jpeg', 0.85, 1, 200, 200, undefined, undefined, pre);
+    expect(result).not.toBeNull();
+    expect(result!.blob).toBe(pre);
+    expect(result!.quality).toBe(0.85);
+    expect(result!.width).toBe(200);
   });
 
   it('does NOT close the source bitmap (caller owns lifecycle)', async () => {
