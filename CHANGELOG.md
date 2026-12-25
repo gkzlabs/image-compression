@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Benchmark dashboard (docs/bench)** — single median bar per path with value labels (best time in tooltip + Raw data table), path-color legend, data-driven Path verdict (winners per fixture from the current run; notes the `canvas-main` main-thread trade-off), top navigation to Live demo / GitHub / npm, SVG icons instead of emoji, and machine context (`arch · cores · CPU model`) beside the browser.
+- **Worker Pool batch benchmark (v2.0.0)** — `bench/runner.mjs` + `bench/harness.html` now measure `compressAll()` over 6 × `large-4000x3000.jpg` with `maxWorkers: 1` vs `4` and publish `workerPool` in `latest.json`; dashboard gets a dedicated batch-throughput card and `BENCHMARKS.md` a Worker Pool table.
 - **Framework examples redesigned** as the Minimal Starter Card (`examples/_shared/example.css`, `max-width: 720px`) shared by React, Vue, Svelte, Angular and Vanilla: capability status bar, Format / Quality / Max Size controls, dropzone with zero-asset "Try sample photo" generator, streaming `compress$` progress with Cancel (`AbortController`), result row with preview + download, `svc.dispose()` on teardown. All five now use the v2.0.0 API (`result.file`, optional `maxWidthOrHeight`, `ImageCompressionConfig`). Svelte updated to Svelte 5 runes + `mount()`.
 
 ## [2.0.0] - 2026-12-26
