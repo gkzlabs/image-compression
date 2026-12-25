@@ -212,8 +212,70 @@
       return out;
     }
 
+    /**
+     * v2.0.0: Worker Pool batch throughput. Compresses `fileCount` copies of the
+     * fixture through `svc.compressAll()` with a fixed pool size (`maxWorkers`)
+     * and measures wall-clock total per full batch. The pool is reused across
+     * iterations (warm workers), matching how a long-lived app uses the service.
+     */
+    async function runWorkerPool({ fixtureBase64, fixtureName, fileCount = 6, workerCounts = [1, 4], iterations = 3, warmup = 1 }) {
+      const bytes = b64ToBytes(fixtureBase64);
+      const make = () => new File([bytes], fixtureName, { type: 'image/jpeg' });
+      const opts = { quality: 0.85, maxWidthOrHeight: 2048, maxConcurrency: fileCount };
+      const out = {
+        fixture: fixtureName,
+        inputBytes: bytes.length,
+        fileCount,
+        iterations,
+        warmup,
+        configs: [],
+      };
+      for (const maxWorkers of workerCounts) {
+        const svc = new ImageCompression({ maxWorkers });
+        try {
+          for (let w = 0; w < warmup; w++) {
+            await svc.compressAll(Array.from({ length: fileCount }, make), opts);
+          }
+          const runs = [];
+          for (let i = 0; i < iterations; i++) {
+            const t0 = performance.now();
+            const results = await svc.compressAll(Array.from({ length: fileCount }, make), opts);
+            const totalMs = performance.now() - t0;
+            const paths = results.map((r) => (r ? r.path : 'error'));
+            runs.push({
+              totalMs,
+              perFileMs: totalMs / fileCount,
+              paths,
+              outputBytes: results[0]?.compressedSize ?? 0,
+              failed: results.filter((r) => !r).length,
+            });
+          }
+          const totals = runs.map((r) => r.totalMs).sort((a, b) => a - b);
+          const median = totals[Math.floor(totals.length / 2)];
+          out.configs.push({
+            maxWorkers,
+            label: `maxWorkers: ${maxWorkers}`,
+            runs,
+            stats: {
+              min: totals[0],
+              median,
+              mean: totals.reduce((a, b) => a + b, 0) / totals.length,
+              max: totals[totals.length - 1],
+              unit: 'ms',
+            },
+            perFileMedianMs: median / fileCount,
+            path: [...new Set(runs.flatMap((r) => r.paths))].join(','),
+            outputBytes: runs[0].outputBytes,
+          });
+        } finally {
+          svc.dispose();
+        }
+      }
+      return out;
+    }
+
     // Expose to puppeteer via window
-    window.__bench = { runBenchmark, runScenario, compareFormats };
+    window.__bench = { runBenchmark, runScenario, compareFormats, runWorkerPool };
 
     // Signal ready
     window.__benchReady = true;

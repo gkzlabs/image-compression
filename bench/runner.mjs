@@ -10,6 +10,7 @@
 // 6. Exits 0 on success, 1 on failure
 
 import puppeteer from 'puppeteer';
+import os from 'node:os';
 import { readFileSync, writeFileSync, existsSync, statSync, mkdirSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -211,7 +212,7 @@ function formatTime(ms) {
 
 // ── TL;DR generator (B) ────────────────────────────────────────────────────
 // Produces a 2-3 line summary that skimmable readers can grasp in 5 seconds.
-function generateTldr(allResults) {
+function generateTldr(allResults, browser = 'Chrome') {
   // Find the largest fixture (most representative of real-world)
   const fixtures = new Set();
   for (const { results } of allResults) for (const r of results) fixtures.add(r.fixture);
@@ -251,11 +252,11 @@ function generateTldr(allResults) {
   return [
     '> **TL;DR**',
     '>',
-    `> - Compress a **${formatBytes(largeResult.inputBytes)}** JPEG in **${formatTime(bestTime)}** on Chrome 149 (\`${bestPath}\` path).`,
+    `> - Compress a **${formatBytes(largeResult.inputBytes)}** JPEG in **${formatTime(bestTime)}** on ${browser} (\`${bestPath}\` path).`,
     `> - ${comparePhrase}.`,
     '> - On modern browsers all 3 paths finish in well under 100ms — the real win is **universal compatibility** (works on every browser, no polyfill needed).',
     '>',
-    '> [📊 Live interactive dashboard](https://gkzlabs.github.io/image-compression/bench/)',
+    '> [Live interactive dashboard](https://gkzlabs.github.io/image-compression/bench/)',
   ];
 }
 
@@ -269,12 +270,12 @@ function generateVerdict() {
     '',
     '| Path | Best for | Browser support | Trade-off |',
     '| --- | --- | --- | --- |',
-    '| `webcodecs-worker` ⚡ | Modern apps where you control the browser baseline | Chrome 94+, Edge 94+, Safari 16.4+, Firefox 130+ | GPU-accelerated decode; needs WebCodecs |',
-    '| `offscreen-worker` 🥈 | Mid-tier browser support without main-thread blocking | Same as above + older Chrome via fallback | OffscreenCanvas; ~10% slower than WebCodecs |',
-    '| `canvas-main` 🥉 | Universal fallback (works everywhere, including Node/test env) | 100% of browsers | Blocks main thread; no worker isolation |',
+    '| `webcodecs-worker` | Modern apps where you control the browser baseline | Chrome 94+, Edge 94+, Safari 16.4+, Firefox 130+ | GPU-accelerated WebCodecs decode in a Worker; 0 ms main-thread blocking |',
+    '| `offscreen-worker` | Browsers without WebCodecs | Same as above + older Chrome via fallback | OffscreenCanvas in a Worker; 0 ms main-thread blocking, slight worker hand-off overhead |',
+    '| `canvas-main` | Universal fallback (works everywhere, including Node/test env) | 100% of browsers | Runs on the main thread — blocks UI while encoding; can be a few ms faster on small single images (no worker hand-off) |',
     '| `server-fallback` | Last-resort passthrough | N/A | No compression — caller uploads original |',
     '',
-    '> **Practical tip:** on small files (<100 KB), the cascade may skip Worker paths because the postMessage overhead exceeds the decode cost. See the [live dashboard](https://gkzlabs.github.io/image-compression/bench/) for real numbers per fixture size.',
+    '> **Reading the timings:** on small single images `canvas-main` can win by a few milliseconds because there is no worker hand-off, but it blocks the main thread (janky UI). Worker paths trade that tiny overhead for 0 ms main-thread blocking and parallel throughput via the v2.0.0 Worker Pool when compressing a batch.',
   ];
 }
 
@@ -337,13 +338,13 @@ function generateBarChartSvg(fixture, allResults) {
   return lines.join('\n');
 }
 
-function generateMarkdown(allResults, { version, browser, runAt }, formatData = null, featureData = null) {
+function generateMarkdown(allResults, { version, browser, runAt, machine = null }, formatData = null, featureData = null, poolData = null) {
   const lines = [];
   lines.push('# Benchmarks');
   lines.push('');
 
   // ── TL;DR (B) ────────────────────────────────────────────────────────
-  lines.push(...generateTldr(allResults));
+  lines.push(...generateTldr(allResults, browser));
   lines.push('');
 
   // ── Verdict (B) ──────────────────────────────────────────────────────
@@ -353,6 +354,9 @@ function generateMarkdown(allResults, { version, browser, runAt }, formatData = 
   // ── Path comparison overview table ──────────────────────────────────
   lines.push(`**Library version:** \`@gkzlabs/image-compression@${version}\``);
   lines.push(`**Browser:** ${browser}`);
+  if (machine) {
+    lines.push(`**Machine:** ${machine.arch} · ${machine.cpus} cores${machine.cpuModel ? ` (${machine.cpuModel})` : ''} · ${machine.platform}`);
+  }
   lines.push(`**Run at:** ${runAt}`);
   lines.push(`**Iterations per fixture:** ${ITERATIONS} (median reported, with ${WARMUP} warmup)`);
   lines.push('');
@@ -485,6 +489,27 @@ function generateMarkdown(allResults, { version, browser, runAt }, formatData = 
       }
       lines.push('');
     }
+  }
+
+  if (poolData && poolData.configs?.length) {
+    lines.push('## Worker Pool — batch throughput (v2.0.0)');
+    lines.push('');
+    lines.push(
+      `Batch of **${poolData.fileCount} × ${poolData.fixture}** through \`svc.compressAll()\` with \`maxConcurrency: ${poolData.fileCount}\` — the Worker Pool (new in v2.0.0) keeps a warm pool of \`maxWorkers\` Workers and feeds each one a task.`,
+    );
+    lines.push('');
+    const base = poolData.configs.find((c) => c.maxWorkers === 1);
+    lines.push('| Pool size | Batch median | Per image | Speedup vs 1 worker | Path |');
+    lines.push('| --- | --- | --- | --- | --- |');
+    for (const c of poolData.configs) {
+      const speedup = base ? base.stats.median / c.stats.median : 1;
+      lines.push(
+        `| \`maxWorkers: ${c.maxWorkers}\` | ${formatTime(c.stats.median)} | ${formatTime(c.perFileMedianMs)} | ${speedup.toFixed(2)}× | \`${c.path}\` |`,
+      );
+    }
+    lines.push('');
+    lines.push(`_Measured over ${poolData.iterations} batches after ${poolData.warmup} warm-up batch(es), pool reused across iterations._`);
+    lines.push('');
   }
 
   lines.push('## Methodology');
@@ -638,14 +663,67 @@ async function main() {
       log(`[bench] feature comparison skipped: ${err.message}`);
     }
 
+    // v2.0.0: Worker Pool batch throughput — 6 copies of the large fixture,
+    // maxWorkers 1 vs 4 (pool warm across iterations, compressAll with
+    // maxConcurrency = fileCount so every worker slot can be busy).
+    let poolData = null;
+    try {
+      const largeFixture = resolve(FIXTURES_DIR, 'large-4000x3000.jpg');
+      if (existsSync(largeFixture)) {
+        const poolBrowser = await puppeteer.launch({
+          headless: true,
+          args: ['--no-sandbox', '--disable-setuid-sandbox'],
+        });
+        const poolPage = await poolBrowser.newPage();
+        await poolPage.goto(`http://127.0.0.1:${port}/harness.html`, { waitUntil: 'networkidle0' });
+        await poolPage.waitForFunction(() => window.__benchReady === true, { timeout: 10000 });
+        poolData = await poolPage.evaluate(
+          async ({ fixtureBase64, fixtureName, fileCount, iterations, warmup }) =>
+            await window.__bench.runWorkerPool({
+              fixtureBase64,
+              fixtureName,
+              fileCount,
+              workerCounts: [1, 4],
+              iterations,
+              warmup,
+            }),
+          {
+            fixtureBase64: fileToBase64(largeFixture),
+            fixtureName: 'large-4000x3000.jpg',
+            fileCount: parseInt(process.env.BENCH_POOL_FILES || '6', 10),
+            iterations: parseInt(process.env.BENCH_POOL_ITERATIONS || '3', 10),
+            warmup: 1,
+          },
+        );
+        for (const c of poolData.configs) {
+          log(
+            `  pool maxWorkers=${c.maxWorkers}: batch median ${formatTime(c.stats.median)} | ${formatTime(c.perFileMedianMs)}/file | ${c.path}`,
+          );
+        }
+        await poolBrowser.close();
+      }
+    } catch (err) {
+      log(`[bench] worker pool comparison skipped: ${err.message}`);
+    }
+
+    const machine = {
+      platform: process.platform,
+      arch: process.arch,
+      cpus: typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length,
+      cpuModel: (os.cpus()[0]?.model || '').trim(),
+      node: process.version,
+    };
+
     const json = {
       version,
       browser: primaryBrowser,
+      machine,
       runAt,
       iterations: ITERATIONS,
       warmup: WARMUP,
       formatComparison: formatData,
       featureComparison: featureData,
+      workerPool: poolData,
       configs: allResults.map(({ config, results, browserVersion }) => ({
         name: config.name,
         description: config.description,
@@ -663,7 +741,7 @@ async function main() {
     writeFileSync(resolve(dataDir, 'latest.json'), JSON.stringify(json, null, 2));
     log(`wrote docs/bench/data/latest.json`);
 
-    const md = generateMarkdown(allResults, { version, browser: primaryBrowser, runAt }, formatData, featureData);
+    const md = generateMarkdown(allResults, { version, browser: primaryBrowser, runAt, machine }, formatData, featureData, poolData);
     writeFileSync(resolve(RESULTS_DIR, 'BENCHMARKS.md'), md);
     log(`wrote results/BENCHMARKS.md`);
 
