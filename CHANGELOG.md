@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Framework examples redesigned** as the Minimal Starter Card (`examples/_shared/example.css`, `max-width: 720px`) shared by React, Vue, Svelte, Angular and Vanilla: capability status bar, Format / Quality / Max Size controls, dropzone with zero-asset "Try sample photo" generator, streaming `compress$` progress with Cancel (`AbortController`), result row with preview + download, `svc.dispose()` on teardown. All five now use the v2.0.0 API (`result.file`, optional `maxWidthOrHeight`, `ImageCompressionConfig`). Svelte updated to Svelte 5 runes + `mount()`.
+
 ## [2.0.0] - 2026-12-26
 
 > **Major release — Worker Pool + three breaking API removals.** See [Migration from v1.x](#migration-from-v1x) below.

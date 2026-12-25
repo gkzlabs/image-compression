@@ -81,7 +81,7 @@ function ImageCompressor() {
   // 5. Trigger download
   function download() {
     if (!result) return;
-    const url = URL.createObjectURL(result.blob);
+    const url = URL.createObjectURL(result.file);
     const a = document.createElement('a');
     a.href = url;
     a.download = result.name;

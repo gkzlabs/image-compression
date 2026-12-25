@@ -1,45 +1,88 @@
-<div class="demo">
-  <h1>🖼️ &#64;GKz/image-compression <span class="badge">Angular</span></h1>
+<main class="ic-card">
+  <header class="ic-header">
+    <div class="ic-brand">
+      <span>&#64;gkzlabs/image-compression</span>
+      <span class="ic-badge">Angular</span>
+    </div>
+    <nav class="ic-links">
+      <a href="https://compress.gkz.info" target="_blank" rel="noreferrer">Full Workbench ↗</a>
+      <a href="https://github.com/gkzlabs/image-compression/tree/main/examples/angular" target="_blank" rel="noreferrer">Source</a>
+    </nav>
+  </header>
 
   @if (caps(); as c) {
-    <details>
-      <summary>📱 Device Capabilities</summary>
-      <table>
-        <tbody>
-          <tr><td>Tier</td><td>{{ c.tier }}</td></tr>
-          <tr><td>WebCodecs</td><td>{{ c.hasWebCodecs ? '✅' : '❌' }}</td></tr>
-          <tr><td>OffscreenCanvas</td><td>{{ c.hasOffscreenCanvas ? '✅' : '❌' }}</td></tr>
-          <tr><td>Web Worker</td><td>{{ c.hasWorker ? '✅' : '❌' }}</td></tr>
-          <tr><td>createImageBitmap</td><td>{{ c.hasCreateImageBitmap ? '✅' : '❌' }}</td></tr>
-        </tbody>
-      </table>
-    </details>
-  } @else {
-    <p>Loading capabilities...</p>
-  }
-
-  <label class="upload">
-    <input
-      type="file"
-      accept="image/*"
-      [disabled]="isCompressing()"
-      (change)="onFileChange($event)"
-    />
-    <span>{{ isCompressing() ? 'Compressing...' : 'Choose image' }}</span>
-  </label>
-
-  @if (result(); as r) {
-    <div class="result">
-      <h2>✅ Done</h2>
-      <p><strong>Path:</strong> {{ r.path }}</p>
-      <p><strong>Tier:</strong> {{ r.tier }}</p>
-      <p><strong>Original:</strong> {{ formatBytes(r.originalSize) }}</p>
-      <p><strong>Compressed:</strong> {{ formatBytes(r.compressedSize) }}</p>
-      <p><strong>Saved:</strong> {{ saved() }}%</p>
-      @if (r.width && r.height) {
-        <p><strong>Dimensions:</strong> {{ r.width }}×{{ r.height }}</p>
-      }
-      <a [href]="downloadUrl()" [download]="r.name">⬇️ Download</a>
+    <div class="ic-status">
+      <span><i class="ic-dot" [class.ok]="c.tier === 'high'" [class.warn]="c.tier === 'mid'" [class.err]="c.tier === 'low'"></i>{{ c.tier.toUpperCase() }} tier</span>
+      <span><i class="ic-dot" [class.ok]="c.hasOffscreenCanvas" [class.err]="!c.hasOffscreenCanvas"></i>OffscreenCanvas</span>
+      <span><i class="ic-dot" [class.ok]="c.hasWorker" [class.err]="!c.hasWorker"></i>Worker</span>
+      <span><i class="ic-dot" [class.ok]="c.hasWebCodecs" [class.err]="!c.hasWebCodecs"></i>WebCodecs</span>
+      <span>{{ c.hardwareConcurrency }} cores</span>
     </div>
   }
-</div>
+
+  <section class="ic-controls">
+    <div class="ic-field">
+      <label for="fmt">Format</label>
+      <select id="fmt" [value]="format()" (change)="onFormat($event)">
+        <option value="image/webp">WebP</option>
+        <option value="image/jpeg">JPEG</option>
+        <option value="image/png">PNG</option>
+      </select>
+    </div>
+    <div class="ic-field">
+      <label for="q"><span>Quality</span><span>{{ quality().toFixed(2) }}</span></label>
+      <input id="q" type="range" min="0.1" max="1" step="0.05" [value]="quality()" (input)="onQuality($event)" />
+    </div>
+    <div class="ic-field">
+      <label for="mb">Max Size (MB)</label>
+      <input id="mb" type="number" min="0" step="0.1" [value]="maxSizeMB()" (input)="onMaxSize($event)" />
+    </div>
+  </section>
+
+  <section class="ic-body">
+    <div
+      class="ic-dropzone"
+      [class.dragging]="dragging()"
+      role="button"
+      tabindex="0"
+      (click)="fileInput.click()"
+      (keydown.enter)="fileInput.click()"
+      (keydown.space)="fileInput.click()"
+      (dragover)="$event.preventDefault(); dragging.set(true)"
+      (dragleave)="dragging.set(false)"
+      (drop)="onDrop($event)"
+    >
+      <input #fileInput type="file" accept="image/*,.heic,.heif" hidden (change)="onFileInput($event)" />
+      <p>Drop an image here or click to browse</p>
+      <span>Supports JPEG, PNG, WebP, HEIC</span>
+      <button type="button" class="ic-btn" (click)="$event.stopPropagation(); onTrySample()">Try sample photo</button>
+    </div>
+
+    @if (progress(); as p) {
+      <div class="ic-progress">
+        <span>{{ p.stage }} ({{ p.percent }}%)</span>
+        <button type="button" class="ic-btn" (click)="cancel()">Cancel</button>
+      </div>
+    }
+    @if (error(); as err) {
+      <div class="ic-error">{{ err }}</div>
+    }
+    @if (result(); as r) {
+      @if (previewUrlSig(); as url) {
+        <div class="ic-result">
+          <img class="ic-thumb" [src]="url" [alt]="r.file.name" />
+          <div class="ic-metrics">
+            <div>
+              {{ fmtBytes(r.originalSize) }} → <strong>{{ fmtBytes(r.compressedSize) }}</strong>
+              <span class="ic-delta">(-{{ savedPct() }}%)</span>
+            </div>
+            <div class="ic-sub">
+              {{ r.width }}×{{ r.height }} · {{ r.mimeType }} · {{ r.durationMs.toFixed(0) }} ms · {{ r.path }}
+            </div>
+          </div>
+          <a class="ic-btn primary" [href]="url" [download]="r.file.name">Download</a>
+        </div>
+      }
+    }
+  </section>
+</main>

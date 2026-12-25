@@ -78,7 +78,7 @@ async function onFileChange(e: Event) {
 
 function download() {
   if (!result.value) return;
-  const url = URL.createObjectURL(result.value.blob);
+  const url = URL.createObjectURL(result.value.file);
   const a = document.createElement('a');
   a.href = url;
   a.download = result.value.name;

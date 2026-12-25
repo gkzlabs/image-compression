@@ -22,6 +22,7 @@
  * the lib can load (e.g., `public/heic2any.js` + set `__IC_HEIC2ANY_URL`).
  * For this minimal demo, HEIC is opt-in.
  */
+import '../../_shared/example.css';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { AppComponent } from './app/app.component';
 

@@ -72,7 +72,7 @@ The key file: [`src/App.svelte`](./src/App.svelte) (~150 lines, fully commented)
 
   function download() {
     if (!result) return;
-    const url = URL.createObjectURL(result.blob);
+    const url = URL.createObjectURL(result.file);
     const a = document.createElement('a');
     a.href = url;
     a.download = result.name;
