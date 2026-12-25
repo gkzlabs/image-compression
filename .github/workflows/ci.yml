@@ -286,3 +286,24 @@ jobs:
           path: dist/
       - run: npm ci --prefer-offline --no-audit
       - run: npm run size
+  package-quality:
+    # Consumer-facing manifest gate: exports/types resolution for bundler, node16 ESM
+    # and node16 CJS consumers (publint + arethetypeswrong), plus the exact tarball
+    # npm would receive. Catches a broken `exports` map, an ESM-typed declaration
+    # served to require() consumers, or dev files leaking into the package.
+    name: Package manifest (publint + attw)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: build
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit
+      - run: npm run build
+      - name: publint + arethetypeswrong
+        run: npm run check:package
+      - name: Show tarball contents
+        run: npm pack --dry-run

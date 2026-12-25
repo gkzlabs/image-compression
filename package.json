@@ -1,7 +1,8 @@
 {
   "name": "@gkzlabs/image-compression",
-  "version": "1.6.1",
-  "description": "Framework-agnostic image compression for the browser. Zero dependencies — pure web APIs (WebCodecs, OffscreenCanvas, Worker). AVIF/WebP/JPEG output, target-size mode, HEIC decode. Works with any frontend framework (Angular, React, Vue, Svelte) or vanilla JS.",
+  "version": "1.6.2",
+  "description": "Browser image compression with WebCodecs, OffscreenCanvas & Workers. AVIF, WebP, JPEG, PNG, HEIC. Zero dependencies.",
+  "author": "gkzlabs",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/gkzlabs/image-compression.git"
@@ -9,7 +10,7 @@
   "bugs": {
     "url": "https://github.com/gkzlabs/image-compression/issues"
   },
-  "homepage": "https://gkzlabs.github.io/image-compression/",
+  "homepage": "https://gkzlabs.github.io/image-compression",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -20,25 +21,39 @@
   "sideEffects": false,
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./worker": {
       "types": "./dist/worker.d.ts",
-      "import": "./dist/worker.js"
+      "default": "./dist/worker.js"
+    },
+    "./worker.js": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
     },
     "./package.json": "./package.json"
   },
+  "typesVersions": {
+    "*": {
+      "worker": ["dist/worker.d.ts"],
+      "worker.js": ["dist/worker.d.ts"]
+    }
+  },
   "files": [
     "dist",
-    "!dist/**/*.map",
-    "README.md",
-    "CHANGELOG.md",
-    "docs/BROWSER_COMPAT.md",
-    "docs/SERVER_FALLBACK.md",
-    "LICENSE"
+    "!dist/**/*.map"
   ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:watch": "node scripts/build.mjs --watch",
@@ -52,26 +67,31 @@
     "lint": "tsc --noEmit -p tsconfig.json",
     "typecheck:test": "tsc --noEmit -p tsconfig.test.json",
     "size": "size-limit",
+    "check:package": "npx --yes publint@0.3.25 && npx --yes @arethetypeswrong/cli@0.18.6 --pack . --ignore-rules cjs-resolves-to-esm",
     "bench:fixtures": "node bench/fixtures/generate.mjs",
     "bench": "node bench/runner.mjs",
-    "prepublishOnly": "npm run lint && npm run typecheck:test && npm test && npm run build && npm run size && npm run docs",
+    "prepublishOnly": "npm run lint && npm run typecheck:test && npm test && npm run build && npm run size && npm run check:package && npm run docs",
     "docs": "npx --yes typedoc@0.28.20"
   },
   "keywords": [
-    "image",
-    "compression",
+    "image-compression",
+    "compress-image",
+    "image-resize",
+    "browser",
+    "client-side",
+    "frontend",
     "webcodecs",
-    "offscreen-canvas",
-    "worker",
-    "zero-dependency",
+    "offscreencanvas",
+    "web-worker",
     "avif",
     "webp",
-    "browser",
-    "framework-agnostic",
+    "jpeg",
+    "png",
     "heic",
     "exif",
-    "demo",
-    "live-demo"
+    "target-size",
+    "typescript",
+    "zero-dependencies"
   ],
   "license": "MIT",
   "engines": {

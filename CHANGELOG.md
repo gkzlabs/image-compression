@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.2] - 2026-12-26
+
+> **Documentation & Packaging Release** — No runtime changes. Consumer-facing README, npm manifest metadata, and dual ESM/CJS TypeScript resolution, gated by publint + arethetypeswrong in CI.
+
+### Changed
+- **Documentation:** `README.md` rewritten for package consumers — 5 badges, no table of contents, no version tags, test counts or coverage numbers, formal tone without emoji, and a new Production notes table (Vite, Webpack 5, Angular CLI, Rollup/esbuild, SSR, CSP, Node). Every repository link is now an absolute GitHub URL so it resolves on npmjs.com. Test numbers, coverage thresholds, development commands, suite layout and the full project structure moved to `CONTRIBUTING.md`, together with the Socket badge host note.
+- **Package metadata:** `homepage` set to `https://gkzlabs.github.io/image-compression`, `author` added, `description` shortened from 260 to 116 characters, `keywords` expanded from 14 to 18, `publishConfig` adds `provenance: true`, and `files` reduced to `dist` (with `!dist/**/*.map`) — tarball 117.6 → 79.9 kB packed, 348.1 → 242.9 kB unpacked, 26 → 24 files.
+- **Exports map:** nested `import` / `require` conditions with `types` first; `require` types resolve `./dist/index.d.cts`; added the `./worker.js` subpath; `typesVersions` maps both worker subpaths for resolvers without `exports` support.
+- **Build:** `scripts/build.mjs` appends `.js` to relative specifiers in emitted `dist/*.d.ts` files and writes `dist/index.d.cts`, so `moduleResolution: node16` resolves declarations for both ESM and CJS consumers.
+- **CI:** new `package-quality` job runs `publint` + `@arethetypeswrong/cli` on the packed tarball plus `npm pack --dry-run`; `check:package` added to `prepublishOnly`, the CI job and the release workflow pre-publish gate; documented in `CONTRIBUTING.md`.
+
+### Fixed
+- **TypeScript subpath types:** `./worker.js` now exposes `types: ./dist/worker.d.ts`, matching `./worker`, so explicit `.js` imports receive declarations under `moduleResolution: "bundler"` and `"node16"`.
+- **Dual ESM/CJS declarations:** `require()` consumers were served ESM-typed declarations (masquerading as ESM) and internal `.d.ts` specifiers failed node16 resolution; both are fixed (publint clean, attw green in node10, node16 CJS, node16 ESM and bundler columns for the package root, `./worker`, `./worker.js` and `./package.json`).
+
 ## [1.6.1] - 2026-12-23
 
 > **Performance, Memory & Packaging Release** — Backward compatible, zero runtime dependencies. Minified builds, a leaner tarball, a shared capability cache, target-size ladder reuse + log-linear quality search, and a direct HEIC `ImageBitmap` path.

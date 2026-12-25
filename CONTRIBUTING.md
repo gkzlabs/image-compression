@@ -38,16 +38,45 @@ receives no new commits — do not push there.
 ## 📋 Project Structure
 
 ```
-src/
-├── index.ts           # Public API surface (only export from here!)
-├── service.ts         # ImageCompression class
-├── stream.ts          # AsyncIterable wrappers
-├── types.ts           # All types + CompressionError
-├── capabilities.ts    # detectCapabilities()
-├── exif.ts            # readExifOrientation()
-├── worker.ts          # Worker source
-└── worker-helpers.ts  # EXIF rotation + resize
+@gkzlabs/image-compression/
+├── src/
+│   ├── index.ts             # Public API (only export from here)
+│   ├── service.ts           # ImageCompression class + 4-path cascade
+│   ├── stream.ts            # AsyncIterable wrappers
+│   ├── target-size.ts       # binary-search quality + dimension ladder
+│   ├── picture.ts           # toPictureSet()
+│   ├── stateless.ts         # compressImage / compressImagesSettled
+│   ├── image-header.ts      # dimension + animation header parsing
+│   ├── types.ts             # all types + CompressionError
+│   ├── capabilities.ts      # detectCapabilities()
+│   ├── exif.ts              # readExifOrientation()
+│   ├── worker.ts            # Worker source
+│   ├── worker-helpers.ts    # EXIF rotation + resize + transforms
+│   ├── worker-resolution.ts # resolveWorker() strategies
+│   ├── rpc.ts               # worker RPC protocol
+│   ├── canvas-utils.ts      # canvas / OffscreenCanvas helpers
+│   ├── heic.ts              # HEIC decode layers
+│   ├── disposable.ts        # Symbol.dispose glue
+│   └── *.spec.ts            # unit suites (next to source)
+├── test/                    # real-browser verification (Puppeteer / Playwright)
+├── examples/                # react, vue, svelte, angular, vanilla, angular-cli
+├── bench/                   # runner + fixtures + results
+├── docs/                    # guides + generated TypeDoc (docs/api)
+├── dist/                    # built output (ESM, CJS, worker, .d.ts)
+└── package.json
 ```
+
+## 📄 README notes (maintainers)
+
+- The Socket badge on the README uses `badge.socket.dev/npm/package/@gkzlabs/image-compression/latest`.
+  The older `socket.dev/api/badge/npm/package/...` endpoint answers non-interactive requests with a
+  Cloudflare challenge, which is why it rendered broken. `/latest` tracks the newest release; pin a
+  version (`.../1.6.1`) to freeze it. Verified through GitHub's camo proxy: HTTP 200, image/svg+xml.
+  Fallback if this host ever breaks again: swap the image for the shields.io endpoint badge reading
+  `.github/socket-score.json`, which `.github/workflows/socket-score.yml` keeps current from
+  Socket's API.
+- Keep test counts and coverage percentages out of the README — they drift every release and live
+  in this file instead.
 
 ## 📝 Coding Standards
 
@@ -105,10 +134,25 @@ Examples:
 ### Running tests
 
 ```bash
-npm test                # Run all tests once
-npm run test:watch      # Watch mode
-npm run lint            # tsc --noEmit
+npm test               # 434 passed, 5 skipped, 46 files
+npm run test:watch     # watch mode
+npm run test:coverage  # v8 coverage + thresholds (lines ≥80, stmts ≥78, branches ≥72, funcs ≥85)
+npm run test:browser   # real Chromium: every cascade path, __IC_WORKER_URL, worker-404 fallback
+npm run test:worker    # real Chromium: worker-thread evidence, pixel checks, mid-flight dispose
+npm run test:matrix    # Chromium, Firefox, WebKit
+npm run lint           # tsc --noEmit (tsconfig.json; spec files excluded)
+npm run typecheck:test # spec files (tsconfig.test.json)
+npm run build          # ESM + CJS bundle + worker
+npm run size           # size-limit budgets: 20 KB main / 6 KB worker (14.71 kB / 5.25 kB brotlied at v1.6.1)
+npm run check:package  # publint + arethetypeswrong on the packed tarball (exports/types resolution)
 ```
+
+Last recorded coverage (v1.6.1): statements 83.92% · branches 78.65% · functions 90.95% · lines 86.60%.
+
+Skipped tests (5) need a real browser or hardware: 3 assume Chrome 149+; 2 tier-downgrade tests
+need real `deviceMemory` / `hardwareConcurrency` mocks (happy-dom reports neither, so
+`detectCapabilities()` returns `low`). Real `Worker` / `OffscreenCanvas` / WebCodecs paths are
+exercised by `npm run bench` and the browser suites rather than `npm test`.
 
 ### Coverage requirements
 

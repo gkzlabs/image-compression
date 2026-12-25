@@ -63,6 +63,7 @@ jobs:
           npm run typecheck:test
           npm test
           npm run build
+          npm run check:package
 
       - name: Verify package version matches tag
         run: |
