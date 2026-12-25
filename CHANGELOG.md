@@ -5,6 +5,55 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-26
+
+> **Major release — Worker Pool + three breaking API removals.** See [Migration from v1.x](#migration-from-v1x) below.
+
+### Added
+
+- **Tier-based Worker Pool (`WorkerPool`)** — zero-dependency thin orchestrator over the existing RPC layer (`src/worker-pool.ts`). Owns only slot lifecycle:
+  - **Lazy spawn** — a single `compress()` still creates exactly one Worker; more slots appear only when tasks overlap.
+  - **One task per Worker (`busy`)** — `durationMs` reflects the real encode time instead of queue wait.
+  - **FIFO queue** for overflow tasks; `AbortSignal` drops a queued task immediately with `ABORTED` without touching the running Worker.
+  - **Crash eviction** — a slot that throws `WORKER_INIT_FAILED` (404/parse error/crash/OOM) is terminated and the next queued task starts on a fresh Worker; ordinary per-image errors keep the Worker alive.
+  - **Idle shrink** — unused Workers are terminated automatically by tier: `low` 1 worker / 10 s, `mid` 2 workers / 15 s, `high` `min(max(2, cores / 2), 4)` workers / 30 s.
+  - **`new ImageCompression({maxWorkers?, workerIdleTimeoutMs?})`** overrides the tier defaults. New `ImageCompressionConfig` type.
+  - `rpc.ts` now fails fast on a dead Worker (later calls reject instead of posting into the void); `terminate()`/`dispose()` settle queued and in-flight calls with `ABORTED`.
+
+### Breaking Changes
+
+1. **No default `maxWidthOrHeight`** — the implicit `2048` default is gone. Omitting `maxWidthOrHeight` (and `width`/`height`) now keeps the original dimensions; pass a value explicitly to downscale. `<= 0` still means "no resize".
+2. **Removed `result.blob`** — use `result.file` (a `File`, which extends `Blob`). `isCompressionResult()` now keys off `file` instead of `blob`.
+3. **Removed `options.stripExif`** — it was a deprecated no-op since v0.11.0 (re-encoding always discards EXIF/XMP/GPS). Use `passThroughUnderBytes` to keep small originals untouched, metadata included.
+
+### Migration from v1.x
+
+```ts
+// v1.x
+const res = await svc.compress(file, { quality: 0.85, stripExif: true });
+formData.append('file', res.blob, res.name);
+
+// v2.0 — pass maxWidthOrHeight explicitly if you relied on the old 2048 cap
+const res = await svc.compress(file, { maxWidthOrHeight: 2048, quality: 0.85 });
+formData.append('file', res.file, res.file.name);
+```
+
+- If your images were never larger than 2048 px, nothing changes visually — only remove `.blob` / `stripExif`.
+- If you relied on the 2048 cap, add `maxWidthOrHeight: 2048` (or the size you want).
+- TypeScript will flag `result.blob` and `stripExif` at compile time after the upgrade.
+
+### Performance
+
+- **Worker Pool batch throughput** — parallel `compressAll()` batches now spread across up to `maxWorkers` Workers instead of serialising on one (verified in Chromium: 4 parallel 4000×3000 compressions spawn 2 Workers at `maxWorkers: 2`; idle shrink terminates both).
+- **Decompression limits** — the pool never spawns more workers than the tier allows, bounding canvas/bitmap memory on mobile.
+- Carries forward the v1.6.1 optimisations already on `main` (minified bundles, declaration-only dist, shared capability-probe cache, `DimensionSurfaceCache`, log-linear target-size search, HEIC `ImageBitmap` transfer).
+
+### Documentation
+
+- README rewritten for v2.0.0: Worker Pool sizing table, new constructor config, 3 removals + migration snippet, AVIF encode facts, refreshed benchmark numbers and a new demo screenshot from [compress.gkz.info](https://compress.gkz.info).
+- Removed the non-existent `angular-image-compression` wrapper references from `README.md` and docs — Angular usage now points at `examples/angular/` and imports `@gkzlabs/image-compression` directly.
+- `bench/results/BENCHMARKS.md` and the live dashboard data regenerated after the pool changes.
+
 ## [1.6.2] - 2026-12-26
 
 > **Documentation & Packaging Release** — No runtime changes. Consumer-facing README, npm manifest metadata, and dual ESM/CJS TypeScript resolution, gated by publint + arethetypeswrong in CI.

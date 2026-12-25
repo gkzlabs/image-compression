@@ -81,7 +81,6 @@ function makeResult(
   mimeType = 'image/jpeg',
 ): CompressionResult {
   return {
-    blob,
     file: blob instanceof File ? blob : new File([blob], 'result.jpg', { type: blob.type }),
     name: 'result.jpg',
     originalSize: blob.size * 2,
@@ -260,7 +259,7 @@ describe('v0.11.0 reachTargetSize (maxSizeMB)', () => {
         expect(out.file.name.endsWith('.jpg')).toBe(true);
         expect(out.name).toBe(out.file.name);
         // buildResult wraps the re-encoded blob in a new File; blob stays a Blob
-        expect(out.blob.size).toBe(out.file.size);
+        expect(out.file.size).toBe(out.compressedSize);
       } finally {
         restore();
       }

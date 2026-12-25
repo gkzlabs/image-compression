@@ -24,6 +24,7 @@ export function installSmokeApi() {
   // unlike CDP target listing, which is attached asynchronously and (observed on
   // Linux CI runners) may not report the worker at all.
   const workerConstructions = [];
+  const workerTerminates = [];
   const NativeWorker = window.Worker;
   if (typeof NativeWorker === 'function') {
     window.Worker = class RecordingWorker extends NativeWorker {
@@ -31,12 +32,53 @@ export function installSmokeApi() {
         super(url, options);
         workerConstructions.push({ url: String(url), at: Math.round(performance.now()) });
       }
+      terminate() {
+        workerTerminates.push(String(this.__icUrl ?? ''));
+        return super.terminate();
+      }
     };
   }
 
   window.__icSmoke = {
     /** URLs of every Worker the library constructed so far. */
     workerConstructions: () => workerConstructions.slice(),
+
+    /** Number of Worker.terminate() calls made so far (harness pool instrumentation). */
+    workerTerminates: () => workerTerminates.length,
+
+    /**
+     * v2.0.0 WorkerPool: N parallel compressions through ONE instance.
+     * Returns per-run paths/durations, how many Workers the pool spawned, and
+     * (when idleWaitMs > 0) how many were terminated by the idle shrink.
+     */
+    async batchCompressions({ count, fixtureBase64, name, options = {}, config = {}, idleWaitMs = 0 }) {
+      const before = workerConstructions.length;
+      const beforeTerminates = workerTerminates.length;
+      const svc = new ImageCompression(config);
+      const file = base64ToFile(fixtureBase64, name);
+      try {
+        const started = performance.now();
+        const results = await Promise.all(
+          Array.from({ length: count }, () => svc.compress(file, options)),
+        );
+        const totalMs = Math.round(performance.now() - started);
+        let terminatedWhileIdle = 0;
+        if (idleWaitMs > 0) {
+          await new Promise((r) => setTimeout(r, idleWaitMs));
+          terminatedWhileIdle = workerTerminates.length - beforeTerminates;
+        }
+        return {
+          paths: results.map((r) => r.path),
+          durations: results.map((r) => r.durationMs),
+          sizes: results.map((r) => r.compressedSize),
+          totalMs,
+          created: workerConstructions.slice(before).length,
+          terminatedWhileIdle,
+        };
+      } finally {
+        svc.dispose();
+      }
+    },
 
     /**
      * Compress a fake HEIC file so the `__IC_HEIC2ANY_URL` hatch is exercised:
@@ -345,7 +387,7 @@ export function installSmokeApi() {
           new File([bytes], 'sample.heic', { type: 'image/heic' }),
           { ...options, onProgress: (p) => stages.push(`${p.stage}${p.path ? `:${p.path}` : ''}`) },
         );
-        const out = new Uint8Array(await result.blob.arrayBuffer());
+        const out = new Uint8Array(await result.file.arrayBuffer());
         let identical = out.length === bytes.length;
         if (identical) for (let i = 0; i < out.length; i++) if (out[i] !== bytes[i]) { identical = false; break; }
         return {
@@ -424,7 +466,7 @@ export function installSmokeApi() {
           backgroundColor: '#ff0000',
           quality: 0.95,
         });
-        const bmp = await createImageBitmap(bg.blob);
+        const bmp = await createImageBitmap(bg.file);
         const rc = document.createElement('canvas');
         rc.width = bmp.width;
         rc.height = bmp.height;
@@ -477,7 +519,7 @@ export function installSmokeApi() {
           backgroundColor: '#ffffff',
           quality: 0.85,
         });
-        const bmp = await createImageBitmap(out.blob);
+        const bmp = await createImageBitmap(out.file);
         const rc = document.createElement('canvas');
         rc.width = bmp.width;
         rc.height = bmp.height;
@@ -488,14 +530,14 @@ export function installSmokeApi() {
         return {
           ok:
             out.mimeType === 'image/jpeg' &&
-            out.blob.size > 0 &&
+            out.file.size > 0 &&
             corner[0] > 200 &&
             corner[1] > 200 &&
             corner[2] > 200,
           path: out.path,
           width: out.width,
           height: out.height,
-          bytes: out.blob.size,
+          bytes: out.file.size,
           corner,
           targetMet: out.targetMet,
         };
@@ -560,7 +602,7 @@ export function installSmokeApi() {
             ...options,
           });
           if (probe) probe.running = false;
-          return { path: result.path, width: result.width, height: result.height, blob: result.blob, probe };
+          return { path: result.path, width: result.width, height: result.height, blob: result.file, probe };
         } finally {
           if (probe) probe.running = false;
           svc.dispose();
@@ -645,7 +687,7 @@ export function installSmokeApi() {
         );
         if (probe) probe.running = false;
 
-        const bitmap = await createImageBitmap(result.blob);
+        const bitmap = await createImageBitmap(result.file);
         const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
         const ctx = canvas.getContext('2d');
         ctx.drawImage(bitmap, 0, 0);

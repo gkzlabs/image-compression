@@ -67,7 +67,6 @@ describe('maxSizeMB works on devices WITHOUT a Worker (main-thread fallback)', (
     const blob = makeJpegBlob(1.0); // 800x600 solid JPEG ≈ 3.6KB in this env
     const result: Parameters<typeof ImageCompression.reachTargetSize>[0] = {
       file: new File([blob], 'x.jpg', { type: 'image/jpeg' }),
-      blob,
       name: 'x.jpg',
       originalSize: blob.size,
       compressedSize: blob.size,

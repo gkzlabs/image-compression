@@ -53,6 +53,7 @@ export type {
   CompressionOptions,
   CompressionResult,
   DeviceCapabilities,
+  ImageCompressionConfig,
   ImageWorkerApi,
   CompressionErrorCode,
   BatchItemResult,

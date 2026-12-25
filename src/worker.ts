@@ -85,7 +85,9 @@ const api: ImageWorkerApi = {
   async compress(file, options, onProgressRef, preDecodedBitmap?: ImageBitmap) {
     try {
     const {
-      maxWidthOrHeight = 2048,
+      // v2.0.0: no implicit max dimension — omitted means "keep the original
+      // dimensions". Pass maxWidthOrHeight explicitly to downscale.
+      maxWidthOrHeight,
       quality = 0.85,
       format = 'image/jpeg',
       maxSizeMB,

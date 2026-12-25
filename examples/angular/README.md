@@ -19,8 +19,8 @@ Angular CLI's dev server has known issues with library worker URLs:
 - `new Worker(new URL('./worker.js', import.meta.url))` from a library gets
   rewritten to `/node_modules/.vite/deps/worker.js?...` which returns 404
   (Angular CLI doesn't pre-bundle workers from libraries)
-- Workaround in [angular-image-compression](https://...) was to copy worker
-  to `public/` + set `__IC_WORKER_URL` escape hatch
+- Workaround (used by the separate Workbench demo at compress.gkz.info) is to copy
+  `dist/worker.js` to `public/` + set `__IC_WORKER_URL` escape hatch
 
 Vite (via `@analogjs/vite-plugin-angular`) handles this natively. **No public/ folder, no escape hatch, no copy script needed.**
 
@@ -217,9 +217,9 @@ function asyncIterableToObservable<T>(
 }
 ```
 
-This pattern is used in the official
-[`angular-image-compression`](https://gitlab.com/guidekungz/angular-image-compression)
-demo (production-ready, with batch mode, HEIC, and E2E tests).
+This is the pattern used by this repo's
+[`examples/angular`](https://github.com/gkzlabs/image-compression/tree/main/examples/angular)
+entry, which imports `@gkzlabs/image-compression` directly (no wrapper package).
 
 ### Summary
 

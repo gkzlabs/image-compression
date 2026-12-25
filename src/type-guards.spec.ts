@@ -7,7 +7,6 @@ import type { CompressionResult, CompressionProgress } from './types';
 describe('Type guards', () => {
   it('isCompressionResult returns true for CompressionResult', () => {
     const result: CompressionResult = {
-      blob: new Blob(),
       file: new File([new Uint8Array()], 'test.jpg'),
       name: 'test.jpg',
       originalSize: 100,

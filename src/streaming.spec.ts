@@ -48,7 +48,7 @@ describe('Streaming API (AsyncIterable)', () => {
         }
       }
       expect(result).not.toBeNull();
-      expect(result!.blob).toBeInstanceOf(Blob);
+      expect(result!.file).toBeInstanceOf(Blob);
       expect(result!.file).toBeInstanceOf(Blob);
       expect(result!.name).toBe('photo.jpg');
       expect(result!.path).toBe('server-fallback');

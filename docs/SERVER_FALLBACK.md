@@ -49,14 +49,14 @@ export async function handleUpload(req, res) {
   const {
     format = 'image/jpeg',
     quality = 0.85,
-    maxWidthOrHeight = 2048,
+    maxWidthOrHeight,                     // optional — omit for original dimensions
     maxSizeMB,                            // optional hard budget
   } = req.body;
 
   let img = sharp(file.data);
 
   // Multi-step downscale approximates the client's ~50% halving ladders.
-  if (maxWidthOrHeight > 0) {
+  if (maxWidthOrHeight !== undefined && maxWidthOrHeight > 0) {
     img = img.resize({ width: maxWidthOrHeight, height: maxWidthOrHeight, fit: 'inside', withoutEnlargement: true });
   }
 

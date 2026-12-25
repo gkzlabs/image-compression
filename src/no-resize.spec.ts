@@ -61,6 +61,14 @@ describe('v1.0.2 resizeOffscreen maxWidthOrHeight <= 0 (no-resize semantics)', (
     expect(out.height).toBe(1536);
     out.bitmap.close();
   });
+
+  it('v2.0.0: omitted maxWidthOrHeight (undefined) keeps the original dimensions', async () => {
+    const blob = makeJpegBlob(2400, 1800);
+    const out = await resizeOffscreen(blob, undefined);
+    expect(out.width).toBe(2400);
+    expect(out.height).toBe(1800);
+    out.bitmap.close();
+  });
 });
 
 describe('v1.0.2 compress() with maxWidthOrHeight = 0 (canvas-main)', () => {
@@ -96,6 +104,22 @@ describe('v1.0.2 compress() with maxWidthOrHeight = 0 (canvas-main)', () => {
       });
       expect(result.width).toBeGreaterThan(0);
       expect(result.height).toBeGreaterThan(0);
+    } finally {
+      svc.dispose();
+    }
+  });
+});
+
+describe('v2.0.0 compress() without maxWidthOrHeight (no implicit 2048)', () => {
+  it('keeps original dimensions when the option is omitted (canvas-main)', async () => {
+    const svc = new ImageCompression();
+    try {
+      const blob = makeJpegBlob(2400, 1800);
+      const file = new File([blob], 'large.jpg', { type: 'image/jpeg' });
+      const result = await svc.compress(file, {forcePath: 'canvas-main'});
+      expect(result.width).toBe(2400);
+      expect(result.height).toBe(1800);
+      expect(result.path).toBe('canvas-main');
     } finally {
       svc.dispose();
     }

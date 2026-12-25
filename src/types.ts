@@ -121,7 +121,11 @@ export interface CompressionOptions {
    * files even if some fail (e.g., a gallery with mixed valid/corrupt files).
    */
   continueOnError?: boolean;
-  /** Max width or height in pixels (default 2048) — fit-within-box resize */
+  /**
+   * Max width or height in pixels — fit-within-box resize (longest edge).
+   * Optional with NO default since v2.0.0: omit it (or pass `<= 0`) to keep the
+   * original dimensions. Before v2.0.0 this defaulted to 2048.
+   */
   maxWidthOrHeight?: number;
   /**
    * Exact target width in pixels. Overrides `maxWidthOrHeight` when set.
@@ -150,15 +154,6 @@ export interface CompressionOptions {
   rotate?: 0 | 90 | 180 | 270;
   /** Mirror/flip the image after rotation. Default: undefined (no flip). */
   mirror?: 'horizontal' | 'vertical';
-  /**
-   * @deprecated No-op since v0.11.0 — kept only so existing call sites keep
-   * type-checking. The option is never read by the pipeline: re-encoding
-   * (canvas / OffscreenCanvas `convertToBlob` / `toBlob`) always discards
-   * EXIF, XMP and GPS metadata, and `stripExif` cannot switch that back on.
-   * To keep the original file (and its metadata) untouched for files that are
-   * already small enough, use `passThroughUnderBytes` instead.
-   */
-  stripExif?: boolean;
   /** JPEG/WebP/AVIF quality 0..1 (default 0.85) */
   quality?: number;
   /**
@@ -335,13 +330,6 @@ export interface CompressionResult {
    */
   file: File;
   /**
-   * @deprecated Kept for backward compatibility with v0.5.x consumers. `File`
-   * extends `Blob`, so `result.file` works anywhere `result.blob` does.
-   * Scheduled for removal in v2.0 — note that `isCompressionResult()` keys off
-   * this field, so the guard will be updated in the same release.
-   */
-  blob: Blob;
-  /**
    * Filename of the compressed image. Same as `result.file.name`.
    * Useful for displaying in UI: "Compressed: result.name (256 KB)".
    */
@@ -386,6 +374,17 @@ export interface CompressionResult {
    * for `passthrough` and `server-fallback` results (nothing was decoded).
    */
   colorSpace?: ColorSpace;
+}
+
+/**
+ * v2.0.0: constructor options for `new ImageCompression(config)`.
+ * Controls the tier-based Worker pool.
+ */
+export interface ImageCompressionConfig {
+  /** Override the maximum number of pooled Web Workers (default: tier-based, capped at 4). */
+  maxWorkers?: number;
+  /** Idle time in ms before an unused pooled Worker is terminated (default: 10–30 s by tier). */
+  workerIdleTimeoutMs?: number;
 }
 
 export interface DeviceCapabilities {
@@ -630,7 +629,7 @@ export type BatchItemResult =
  * ```ts
  * for await (const evt of svc.compress$(file)) {
  *   if (isCompressionResult(evt)) {
- *     // evt is CompressionResult — has .blob, .file, .name, etc.
+ *     // evt is CompressionResult — has .file, .name, .path, etc.
  *   } else {
  *     // evt is CompressionProgress — has .stage, .percent
  *   }
@@ -640,7 +639,7 @@ export type BatchItemResult =
 export function isCompressionResult(
   evt: CompressionProgress | CompressionResult,
 ): evt is CompressionResult {
-  return 'blob' in evt && 'path' in evt && 'tier' in evt;
+  return 'file' in evt && 'path' in evt && 'tier' in evt;
 }
 
 /**

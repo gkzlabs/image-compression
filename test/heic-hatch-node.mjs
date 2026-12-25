@@ -80,7 +80,7 @@ check('decoded pixels match the ground truth', quadrantsOk, `dims ${img.width}x$
 const { ImageCompression } = await import(pathToFileURL(resolve(ROOT, 'dist', 'index.js')).href);
 const ic = new ImageCompression();
 const out = await ic.compress(file, { maxWidthOrHeight: 320, quality: 0.9 });
-check('compress() of the real .heic succeeds', out.blob.size > 0, `${out.blob.size} bytes, ${out.width}x${out.height}`);
+check('compress() of the real .heic succeeds', out.file.size > 0, `${out.file.size} bytes, ${out.width}x${out.height}`);
 
 const failed = results.filter((r) => !r.ok);
 console.log(`\n[heic-node] ${results.length - failed.length} passed, ${failed.length} failed`);

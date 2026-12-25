@@ -86,9 +86,12 @@ export function wrap<T extends object>(worker: Worker): T {
     { resolve: (v: unknown) => void; reject: (e: Error) => void }
   >();
   let nextId = 1;
+  /** v2.0.0: once the worker dies, every later call fails fast instead of hanging. */
+  let deadReason: Error | null = null;
 
   /** Reject every in-flight call — used when the worker turns out to be dead. */
   const failAll = (reason: Error): void => {
+    if (deadReason === null) deadReason = reason;
     if (pending.size === 0) return;
     for (const entry of pending.values()) entry.reject(reason);
     pending.clear();
@@ -150,6 +153,7 @@ export function wrap<T extends object>(worker: Worker): T {
       // Local control method — never posted to the worker.
       if (prop === '__dispose') return dispose;
       return (...args: unknown[]) => {
+        if (deadReason !== null) return Promise.reject(deadReason);
         const id = nextId++;
         // Serialize callbacks → CallbackRef so postMessage stays
         // structured-clone safe. Track them so the registry entry is dropped

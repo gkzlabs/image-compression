@@ -6,7 +6,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/gkzlabs/image-compression/ci.yml?branch=main&label=CI)](https://github.com/gkzlabs/image-compression/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/gkzlabs/image-compression/blob/main/LICENSE)
 
-Framework-agnostic image compression for the browser. Pure web APIs (WebCodecs, OffscreenCanvas, Worker), zero runtime dependencies, ESM + CJS with TypeScript types.
+Framework-agnostic image compression for the browser. Pure web APIs (WebCodecs, OffscreenCanvas, Worker Pool), zero runtime dependencies, ESM + CJS with TypeScript types.
 
 ```ts
 import { ImageCompression } from '@gkzlabs/image-compression';
@@ -31,11 +31,11 @@ webcodecs-worker → offscreen-worker → canvas-main → server-fallback
 
 | | |
 |---|---|
-| **Size** | Main bundle 14.7 kB brotlied, Worker 5.25 kB, zero runtime dependencies |
-| **Speed** | WebCodecs decode and encode inside a Web Worker — no main-thread jank |
-| **Predictable size** | `maxSizeMB` binary-searches quality, then dimensions, until the output fits; `targetSizeStrict` keeps going until the budget is really met. Outcome is machine-readable (`targetMet`, `outputQuality`, `outputScale`) |
+| **Size** | Main bundle 15.5 kB brotlied, Worker 5.2 kB, zero runtime dependencies |
+| **Speed** | WebCodecs decode and encode inside a tier-sized Web Worker pool with surface caching and Transferable buffers — no main-thread jank |
+| **Predictable size** | `maxSizeMB` uses log-linear quality search followed by a dimension ladder until the output fits; `targetSizeStrict` continues until the budget is met. Outcome is machine-readable (`targetMet`, `outputQuality`, `outputScale`) |
 | **Formats** | AVIF / WebP / JPEG / PNG output with automatic fallback when the browser cannot encode; HEIC decode (native `ImageDecoder`, optional `heic2any`) |
-| **Safety** | Decompression-bomb guard (`maxPixels`, header-only), `AbortSignal` cancellation, stable `CompressionError` codes, animated-image handling |
+| **Safety** | Decompression-bomb guard (`maxPixels`, header-only), `AbortSignal` cancellation (in-flight and queued), stable `CompressionError` codes, animated-image handling |
 | **API** | Promise class and native `AsyncIterable` streams, bounded batch concurrency, `compressAllSettled`, stateless helpers, `using` disposal, responsive `<picture>` helper |
 | **Image controls** | Multi-step downscale, `sharpen`, `qualityBoost`, Display P3 opt-in, JPEG `backgroundColor`, EXIF auto-rotation, manual rotate, mirror, exact resize |
 | **Runtime** | Works with any framework — Angular, React, Vue, Svelte, vanilla JS. No RxJS or framework dependency |
@@ -77,7 +77,7 @@ console.log(result.file.name);       // "photo.jpg"
 console.log(result.compressedSize);  // bytes
 console.log(result.path);            // "webcodecs-worker" | "offscreen-worker" | "canvas-main" | "server-fallback"
 
-svc.dispose(); // stop the Web Worker
+svc.dispose(); // terminate idle and active workers
 ```
 
 ### Enforce a size budget
@@ -108,16 +108,17 @@ for await (const evt of compress$(file, { quality: 0.85 }, svc)) {
 ### Batch
 
 ```ts
+// Uses the tier-sized WorkerPool (lazy-spawned, capped, auto-shrinking)
 const results = await svc.compressAll(files, { maxSizeMB: 2, maxConcurrency: 4 });
 
-// per-file results, never rejects
+// Per-file results, never rejects
 import { compressImagesSettled } from '@gkzlabs/image-compression';
 const settled = await compressImagesSettled(files);
 ```
 
 ## Recipes
 
-### Stateless helpers (shared service, 30 s idle worker timeout)
+### Stateless helpers (shared service, idle workers shrink back to 0)
 
 ```ts
 import { compressImage, disposeSharedCompression } from '@gkzlabs/image-compression';
@@ -140,7 +141,7 @@ import { toPictureSet } from '@gkzlabs/image-compression';
 
 const set = await toPictureSet(file);
 // set.html     → <picture> markup · set.fallback → JPEG/PNG last resort
-// set.sources  → [{ type, url, bytes, width, height }] (AVIF → WebP, best first)
+// set.sources  → [{ type, url, bytes, width, height }] (best supported first)
 document.body.insertAdjacentHTML('beforeend', set.html);
 // when the markup is torn down:
 set.revoke(); // revokes every object URL (idempotent)
@@ -168,25 +169,28 @@ const out = await svc.compress(alphaPng, {
 });
 ```
 
-### Angular (wrapper package)
+### Angular
+
+Use `@gkzlabs/image-compression` directly — there is no separate wrapper package. Run `compress()` from a component method, an `effect`, or an async pipe; the service is zoneless-friendly (worker results resolve as plain promises).
 
 ```ts
-import { ImageCompressionService } from 'angular-image-compression';
+import { Component } from '@angular/core';
+import { ImageCompression, type CompressionResult } from '@gkzlabs/image-compression';
 
-@Component({ ... })
-export class MyComponent {
-  private svc = inject(ImageCompressionService);
+@Component({ selector: 'app-upload', template: '<input type="file" (change)="onFile($event)">' })
+export class UploadComponent {
+  private svc = new ImageCompression();
 
-  async onFile(file: File) {
-    const result = await this.svc.compress(file, { quality: 0.85 });
-    // Observable variants: this.svc.compress$(file).subscribe(...)
+  async onFile(event: Event): Promise<CompressionResult> {
+    const file = (event.target as HTMLInputElement).files![0];
+    return this.svc.compress(file, { quality: 0.85 });
   }
 }
 ```
 
-The wrapper adds `Observable` variants and an `@Injectable()` service. It depends on this package.
+A full Angular 22 example lives in [`examples/angular/`](https://github.com/gkzlabs/image-compression/tree/main/examples/angular/).
 
-### Cancel an in-flight compression
+### Cancel an in-flight or queued compression
 
 ```ts
 const controller = new AbortController();
@@ -212,13 +216,20 @@ if (dims && dims.width * dims.height > 50_000_000) {
 
 ### `ImageCompression` class
 
+```ts
+new ImageCompression(config?: {
+  maxWorkers?: number;          // override pool cap (default: tier-based, max 4)
+  workerIdleTimeoutMs?: number; // terminate idle workers after ms (default: 10s–30s by tier)
+});
+```
+
 | Method | Returns | Notes |
 |---|---|---|
 | `compress(file, options?)` | `Promise<CompressionResult>` | `file: File \| Blob` |
 | `compressAll(files, options?, maxConcurrent?)` | `Promise<(CompressionResult \| null)[]>` | `null` entries only with `continueOnError: true` |
 | `compressAllSettled(files, options?)` | `Promise<BatchItemResult[]>` | Per-file `ok \| error`, never rejects |
 | `getCapabilities()` | `Promise<DeviceCapabilities>` | Lazy, cached across instances |
-| `terminate()` / `dispose()` | `void` | Stops the Web Worker |
+| `terminate()` / `dispose()` | `void` | Stops all pooled Web Workers (in-flight calls reject `ABORTED`) |
 
 With `continueOnError: true`, failed files appear as `null` at their original index. With the default (`false`), the batch rejects on the first failure, so a resolved array never contains `null`.
 
@@ -259,18 +270,19 @@ Low-level transform helpers for custom pipelines:
 import { applyRotation, resizeExact } from '@gkzlabs/image-compression';
 
 const { bitmap, width, height } = applyRotation(bitmap, 90, 'horizontal');
-const fit = resizeExact(bitmap, 800);             // width only
-const fit2 = resizeExact(bitmap, undefined, 600); // height only
-const box = resizeExact(bitmap, 200, 200, true);  // fit-within
+const fit = resizeExact(bitmap, 800);              // width only
+const fit2 = resizeExact(bitmap, undefined, 600);  // height only
+const box = resizeExact(bitmap, 200, 200, true);   // fit-within
 ```
 
 ### Types and error class
 
 ```ts
 import type {
-  CompressionOptions, CompressionResult, CompressionProgress,
-  CompressionErrorCode, DeviceCapabilities, CompressionPath,
-  OutputFormat, DeviceTier, BatchItemResult, AnimatedHandling, ColorSpace,
+  ImageCompressionConfig, CompressionOptions, CompressionResult,
+  CompressionProgress, CompressionErrorCode, DeviceCapabilities,
+  CompressionPath, OutputFormat, DeviceTier, BatchItemResult,
+  AnimatedHandling, ColorSpace,
 } from '@gkzlabs/image-compression';
 import { CompressionError } from '@gkzlabs/image-compression';
 ```
@@ -283,7 +295,7 @@ import { CompressionError } from '@gkzlabs/image-compression';
 3. Mirror               (mirror: 'horizontal' | 'vertical')
 4. Resize               (width / height / maxWidthOrHeight, multi-step halving)
 5. Sharpen + background (optional)
-6. Encode               (JPEG | WebP | PNG | AVIF)
+6. Encode               (WebP | JPEG | PNG | AVIF)
 ```
 
 ## Options
@@ -292,12 +304,12 @@ import { CompressionError } from '@gkzlabs/image-compression';
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `maxWidthOrHeight` | `number` | `2048` | Fit-within-box resize (longest edge) |
+| `maxWidthOrHeight` | `number` | — (no limit) | Fit-within-box resize (longest edge). Omit or set `≤ 0` to keep original dimensions |
 | `width` / `height` | `number` | — | Exact target size; overrides `maxWidthOrHeight`. One set → the other keeps aspect ratio |
 | `keepAspectRatio` | `boolean` | `false` | With both `width` + `height`: fit-within instead of stretching |
 | `quality` | `number` | `0.85` | JPEG / WebP / AVIF quality, `0..1` |
 | `format` | `'image/jpeg' \| 'image/webp' \| 'image/png' \| 'image/avif'` | `'image/jpeg'` | Output format |
-| `maxSizeMB` | `number` | — | Target maximum output size. Binary-search quality, then dimension ladder |
+| `maxSizeMB` | `number` | — | Target maximum output size. Log-linear quality search, then dimension ladder |
 | `targetSizeStrict` | `boolean` | `false` | Keep shrinking past the default floors until the budget is met (≤64 probes) |
 | `minQuality` | `number` | `0.2` (`0.05` strict) | Lowest quality the `maxSizeMB` ladder may probe |
 | `minDimension` | `number` | `64` | Dimension floor (px, longest edge) in strict mode |
@@ -314,9 +326,8 @@ import { CompressionError } from '@gkzlabs/image-compression';
 | `maxConcurrency` | `number` | `2` | Parallel files in batch APIs; `≤ 0` = unlimited |
 | `forcePath` | `CompressionPath` | — | Try only this path; throws `INVALID_OPTIONS` / `ALL_PATHS_FAILED` |
 | `forceServer` | `boolean` | `false` | Skip client compression |
-| `signal` | `AbortSignal` | — | Cancels in-flight work → `ABORTED` |
+| `signal` | `AbortSignal` | — | Cancels in-flight or queued work → `ABORTED` |
 | `onProgress` | `(progress, index?) => void` | — | Stage transitions; batch APIs pass the file index |
-| `stripExif` | `boolean` | — | **Deprecated no-op.** Re-encoding always discards EXIF, XMP and GPS. Use `passThroughUnderBytes` to keep originals intact |
 
 Full JSDoc for every option lives in [`src/types.ts`](https://github.com/gkzlabs/image-compression/blob/main/src/types.ts) and the generated [API reference](https://github.com/gkzlabs/image-compression/tree/main/docs/api).
 
@@ -325,7 +336,6 @@ Full JSDoc for every option lives in [`src/types.ts`](https://github.com/gkzlabs
 ```ts
 interface CompressionResult {
   file: File;              // compressed image, original name + new extension
-  blob: Blob;              // deprecated alias of file (removed in v2.0)
   name: string;
   originalSize: number;    // bytes
   compressedSize: number;  // bytes
@@ -370,16 +380,16 @@ Measured on the same 1920×1080 landscape photo (libwebp 1.3 / libaom 3.8):
 |---|---|---|---|
 | `image/jpeg` | baseline | 0.12 s (fastest) | 100% |
 | **`image/webp`** (recommended) | **−28 to −33%** | 0.48 s (fast) | 99.1% |
-| `image/avif` | −63 to −70% | 2.84 s+ (**24× slower**) | 96.4% (decode) |
+| `image/avif` | −63 to −70% | 2.84 s+ (**24× slower**) | Decode universal; native Canvas **encode** not yet in major browsers |
 
 - **`image/webp` for uploads** — ~30% smaller than JPEG at similar encode cost, the best size/speed trade-off for real-time browser compression.
 - `image/jpeg` — only when the downstream server or API requires JPEG exactly.
-- `image/avif` — smallest output, but AVIF encode is ~24× slower than WebP and still needs a 3 MB+ WASM encoder outside Chromium 130+. Suited to server-side or build-time pre-generation, not real-time client compression. The library encodes AVIF natively where supported and falls back to WebP/JPEG elsewhere.
+- `image/avif` — smallest output, but AVIF encode is ~24× slower than WebP and major browsers (Chrome, Safari, Firefox) do not yet expose native Canvas AVIF *encoding*. The library probes native support and falls back to WebP/JPEG automatically. For true AVIF output, transcode server-side or at build time.
 - `image/png` — lossless or transparency needs only (largest output).
 
 ## Benchmarks
 
-Run `npm run bench` to measure `webcodecs-worker` vs `offscreen-worker` vs `canvas-main` on your machine, including feature cost comparisons (`sharpen`, `qualityBoost`, multi-step downscale, target-size search — on versus off).
+Run `npm run bench` to measure `webcodecs-worker` vs `offscreen-worker` vs `canvas-main` and Worker Pool batch throughput on your machine, including feature cost comparisons (`sharpen`, `qualityBoost`, multi-step downscale, target-size search).
 
 - [Live dashboard](https://gkzlabs.github.io/image-compression/bench/)
 - [Raw BENCHMARKS.md](https://github.com/gkzlabs/image-compression/blob/main/bench/results/BENCHMARKS.md)
@@ -390,38 +400,42 @@ The most widely used browser compression library (~6M downloads/month). Each row
 
 | Capability | **@gkzlabs/image-compression** | browser-image-compression |
 |---|---|---|
-| Runtime dependencies | **0** (self-contained RPC + Worker) | 1 (`uzip`) |
-| Worker encode path | **WebCodecs + OffscreenCanvas** (hardware-accelerated) | Canvas2D |
-| Output formats | **JPEG / WebP / PNG / AVIF** (auto-fallback) | JPEG / WebP / PNG |
-| Target file size (`maxSizeMB`) | Quality binary search + dimension ladder | Quality iteration only |
+| Runtime dependencies | **0** (self-contained RPC + Worker Pool) | 1 (`uzip`) |
+| Worker encode path | **WebCodecs + OffscreenCanvas** (pooled, hardware-accelerated) | Canvas2D (single worker) |
+| Output formats | **WebP / JPEG / PNG / AVIF** (auto-fallback) | JPEG / WebP / PNG |
+| Target file size (`maxSizeMB`) | Log-linear quality search + dimension ladder | Quality iteration only |
 | HEIC decode | Native `ImageDecoder` + WASM fallback | Not supported |
 | Transforms (rotate, mirror, exact size) | In the Worker (main-thread fallback) | EXIF orientation only |
 | Streaming API | `AsyncIterable`, no RxJS | Callback only |
-| Cancellation | `AbortSignal` | `AbortSignal` |
-| Bounded batch concurrency | `compressAll()` (anti-OOM) | Manual loop |
-| Bundle (main, brotlied) | **14.7 kB** | ~30 kB+ |
-| Framework examples | 5 (Angular, React, Vue, Svelte, Vanilla) | Docs only |
+| Cancellation | `AbortSignal` (in-flight and queued) | `AbortSignal` |
+| Bounded batch concurrency | `compressAll()` / `compressAllSettled()` with Worker Pool | Manual loop |
+| Bundle (main, brotlied) | **15.5 kB** | ~30 kB+ |
+| Framework examples | 5 (React, Vue, Svelte, Angular, Vanilla) | Docs only |
 
-Both libraries compress images in the browser. This package adds format conversion, HEIC decoding, hard size guarantees, a streaming API and WebCodecs-based encoding. If you only need a simple JPEG resize, either works.
+Both libraries compress images in the browser. This package adds format conversion with automatic fallback, HEIC decoding, hard size guarantees, a streaming API, and a tier-aware WebCodecs Worker Pool. If you only need a simple JPEG resize, either works.
 
 ## Browser support
 
 | Browser | Minimum | Notes |
 |---|---|---|
 | Chrome / Edge | 94+ | Best path (WebCodecs + OffscreenCanvas) |
-| Safari (macOS) | 16.3+ | OffscreenCanvas + Canvas2D cascade |
+| Safari (macOS) | 16.3+ | OffscreenCanvas + Canvas2D cascade (WebP encode falls back to JPEG) |
 | Safari (iOS) | 16.3+ | HEIC native decode (16.4+) |
 | Firefox | 105+ | OffscreenCanvas fallback |
 | Opera | 80+ | Chromium-based, same as Chrome |
 
-Device tiers: `high` (Chrome/Edge with WebCodecs + OffscreenCanvas, 4+ cores, 4 GB+ RAM), `mid` (Safari 16.3+ with OffscreenCanvas, 2+ cores), `low` (anything else → `canvas-main` or `server-fallback`).
+Device tiers and default Worker Pool sizing:
+
+- `high` — Chrome/Edge with WebCodecs + OffscreenCanvas, 4+ cores, 4 GB+ RAM → up to **4 workers** (30 s idle timeout)
+- `mid` — Safari 16.3+ with OffscreenCanvas, 2+ cores → up to **2 workers** (15 s idle timeout)
+- `low` — anything else → `canvas-main` or **1 worker** (10 s idle timeout) / `server-fallback`
 
 Per-bundler setup and browser quirks: [Browser compatibility](https://github.com/gkzlabs/image-compression/blob/main/docs/BROWSER_COMPAT.md).
 
 ## Examples
 
 | Framework | Live demo | Source |
-|--- | --- | --- |
+|---|---|---|
 | <img src="https://raw.githubusercontent.com/gkzlabs/image-compression/main/docs/assets/logos/react.svg" width="18" height="18" valign="middle" alt="React"> React | [examples/react/](https://gkzlabs.github.io/image-compression/examples/react/) | [source](https://github.com/gkzlabs/image-compression/tree/main/examples/react/) |
 | <img src="https://raw.githubusercontent.com/gkzlabs/image-compression/main/docs/assets/logos/vue.svg" width="18" height="18" valign="middle" alt="Vue"> Vue | [examples/vue/](https://gkzlabs.github.io/image-compression/examples/vue/) | [source](https://github.com/gkzlabs/image-compression/tree/main/examples/vue/) |
 | <img src="https://raw.githubusercontent.com/gkzlabs/image-compression/main/docs/assets/logos/svelte.svg" width="18" height="18" valign="middle" alt="Svelte"> Svelte | [examples/svelte/](https://gkzlabs.github.io/image-compression/examples/svelte/) | [source](https://github.com/gkzlabs/image-compression/tree/main/examples/svelte/) |
@@ -436,8 +450,8 @@ The full-featured demo at [compress.gkz.info](https://compress.gkz.info) exercis
 - [Browser compatibility](https://github.com/gkzlabs/image-compression/blob/main/docs/BROWSER_COMPAT.md) — per-bundler setup, quirks, browser matrix results
 - [Server fallback](https://github.com/gkzlabs/image-compression/blob/main/docs/SERVER_FALLBACK.md) — building the endpoint for `server-fallback` results (sharp + Node)
 - [API reference](https://github.com/gkzlabs/image-compression/tree/main/docs/api) — generated TypeDoc
-- [Benchmarks](https://github.com/gkzlabs/image-compression/blob/main/bench/results/BENCHMARKS.md) — per-path numbers
-- [Changelog](https://github.com/gkzlabs/image-compression/blob/main/CHANGELOG.md) — release history
+- [Benchmarks](https://github.com/gkzlabs/image-compression/blob/main/bench/results/BENCHMARKS.md) — per-path and Worker Pool numbers
+- [Changelog](https://github.com/gkzlabs/image-compression/blob/main/CHANGELOG.md) — release history and migration notes
 - [OpenSSF Best Practices](https://github.com/gkzlabs/image-compression/blob/main/docs/OPENSSF-BEST-PRACTICES.md) — how each criterion is met
 
 ## Contributing, security and license
