@@ -81,7 +81,7 @@ console.log(result);
 // }
 
 // Trigger download
-const url = URL.createObjectURL(result.blob);
+const url = URL.createObjectURL(result.file);
 const a = document.createElement('a');
 a.href = url;
 a.download = result.name;

@@ -1,71 +1,162 @@
 /**
- * Angular 22 standalone component demonstrating @gkzlabs/image-compression.
- *
- * Same UI logic as react/vue/svelte/vanilla examples — only the framework
- * binding differs. Uses Angular signals for state management (Angular 17+ API).
+ * Angular 22 standalone example for @gkzlabs/image-compression v2.0.0.
+ * Minimal Starter Card — shared design system with the Workbench demo.
  */
-import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
-import { ImageCompression, CompressionError } from '@gkzlabs/image-compression';
-import type { CompressionResult, DeviceCapabilities } from '@gkzlabs/image-compression';
+import {Component, DestroyRef, OnInit, computed, inject, signal} from '@angular/core';
+import {
+  ImageCompression,
+  compress$,
+  type CompressionProgress,
+  type CompressionResult,
+  type DeviceCapabilities,
+  type OutputFormat,
+} from '@gkzlabs/image-compression';
 
 @Component({
   selector: 'app-root',
   templateUrl: './app.component.html',
   styleUrl: './app.component.css',
 })
-export class AppComponent implements OnInit, OnDestroy {
-  private svc = new ImageCompression();
+export class AppComponent implements OnInit {
+  private readonly svc = new ImageCompression();
+  private readonly destroyRef = inject(DestroyRef);
+  private abort: AbortController | null = null;
+  private previewUrl: string | null = null;
 
-  // Angular signals for reactive state
   caps = signal<DeviceCapabilities | null>(null);
-  isCompressing = signal(false);
+  format = signal<OutputFormat>('image/webp');
+  quality = signal(0.85);
+  maxSizeMB = signal(0.5);
+  progress = signal<CompressionProgress | null>(null);
   result = signal<CompressionResult | null>(null);
+  previewUrlSig = signal<string | null>(null);
+  error = signal<string | null>(null);
+  dragging = signal(false);
 
-  // Derived
-  saved = computed(() => {
+  savedPct = computed(() => {
     const r = this.result();
-    return r ? Math.round((1 - r.compressedSize / r.originalSize) * 100) : null;
-  });
-  downloadUrl = computed(() => {
-    const r = this.result();
-    return r ? URL.createObjectURL(r.blob) : '';
+    return r
+      ? (((r.originalSize - r.compressedSize) / r.originalSize) * 100).toFixed(1)
+      : null;
   });
 
-  async ngOnInit() {
-    this.caps.set(await this.svc.getCapabilities());
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.abort?.abort();
+      this.svc.dispose();
+      if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
+    });
   }
 
-  ngOnDestroy() {
-    this.svc.dispose();
-  }
-
-  async onFileChange(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    this.result.set(null);
-    this.isCompressing.set(true);
+  async ngOnInit(): Promise<void> {
     try {
-      const r = await this.svc.compress(file, {
-        maxWidthOrHeight: 2048,
-        quality: 0.85,
-        format: 'image/jpeg',
-      });
-      this.result.set(r);
-    } catch (err) {
-      const e = err as CompressionError | Error;
-      const msg = e instanceof CompressionError
-        ? `${e.code}: ${e.message}`
-        : e.message;
-      alert(`Compression failed: ${msg}`);
-    } finally {
-      this.isCompressing.set(false);
+      this.caps.set(await this.svc.getCapabilities());
+    } catch {
+      /* keep null */
     }
   }
 
-  formatBytes(n: number): string {
-    if (n < 1024) return `${n} B`;
-    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-    return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  dot(ok: boolean, warn = false): string {
+    return ok ? 'ok' : warn ? 'warn' : 'err';
+  }
+
+  fmtBytes(b: number): string {
+    return b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(2)} MB` : `${(b / 1024).toFixed(1)} KB`;
+  }
+
+  onFormat(e: Event): void {
+    this.format.set((e.target as HTMLSelectElement).value as OutputFormat);
+  }
+  onQuality(e: Event): void {
+    this.quality.set(Number((e.target as HTMLInputElement).value));
+  }
+  onMaxSize(e: Event): void {
+    this.maxSizeMB.set(Number((e.target as HTMLInputElement).value));
+  }
+
+  async createSampleFile(): Promise<File> {
+    const c = document.createElement('canvas');
+    c.width = 1600;
+    c.height = 1200;
+    const ctx = c.getContext('2d')!;
+    const grad = ctx.createLinearGradient(0, 0, c.width, c.height);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(0.5, '#1d4ed8');
+    grad.addColorStop(1, '#38bdf8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; i < 60; i++) {
+      ctx.fillStyle = `hsla(${(i * 19) % 360}, 75%, 65%, 0.25)`;
+      ctx.beginPath();
+      ctx.arc((i * 173) % c.width, (i * 131) % c.height, 40 + (i % 5) * 35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const blob = await new Promise<Blob>((res) => c.toBlob((b) => res(b!), 'image/png'));
+    return new File([blob], 'sample-1600x1200.png', {type: 'image/png'});
+  }
+
+  async onFileInput(e: Event): Promise<void> {
+    const el = e.target as HTMLInputElement;
+    const f = el.files?.[0];
+    el.value = '';
+    if (f) await this.handleFile(f);
+  }
+
+  async onDrop(e: DragEvent): Promise<void> {
+    e.preventDefault();
+    this.dragging.set(false);
+    const f = e.dataTransfer?.files?.[0];
+    if (f) await this.handleFile(f);
+  }
+
+  async onTrySample(): Promise<void> {
+    await this.handleFile(await this.createSampleFile());
+  }
+
+  cancel(): void {
+    this.abort?.abort();
+  }
+
+  private clearPreview(): void {
+    if (this.previewUrl) {
+      URL.revokeObjectURL(this.previewUrl);
+      this.previewUrl = null;
+    }
+    this.previewUrlSig.set(null);
+  }
+
+  async handleFile(file: File): Promise<void> {
+    this.abort?.abort();
+    const ac = new AbortController();
+    this.abort = ac;
+    this.error.set(null);
+    this.result.set(null);
+    this.clearPreview();
+    this.progress.set({stage: 'decoding', percent: 0});
+    const maxMB = this.maxSizeMB();
+    try {
+      for await (const evt of compress$(
+        file,
+        {
+          format: this.format(),
+          quality: this.quality(),
+          ...(maxMB > 0 ? {maxSizeMB: maxMB} : {}),
+          signal: ac.signal,
+        },
+        this.svc,
+      )) {
+        if ('percent' in evt) this.progress.set(evt);
+        else {
+          this.result.set(evt);
+          this.previewUrl = URL.createObjectURL(evt.file);
+          this.previewUrlSig.set(this.previewUrl);
+        }
+      }
+    } catch (err) {
+      const code = (err as {code?: string}).code;
+      this.error.set(`${code ? code + ': ' : ''}${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      this.progress.set(null);
+    }
   }
 }

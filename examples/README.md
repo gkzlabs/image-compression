@@ -1,23 +1,23 @@
 # @gkzlabs/image-compression — Examples
 
-Five complete, working examples demonstrating the same library API across different frameworks. Each example:
+Five complete, working examples demonstrating the same library API across different frameworks, all rendered as the same **Minimal Starter Card** (`max-width: 720px`) using one shared stylesheet at `examples/_shared/example.css`. Each example:
 
-- Uses **identical UI logic** (upload file → compress → display result → download)
-- Has a **framework-specific binding** (state, lifecycle, render)
-- Shares the **same `compress()` API** — no per-framework wrappers
+- Uses **identical UI logic** (streaming `compress$` with progress + cancel → result row + download)
+- Shares the **same look** — status bar (tier / OffscreenCanvas / Worker / WebCodecs / cores), Format + Quality + Max Size controls, dropzone with a zero-asset "Try sample photo" generator
+- Has a **framework-specific binding** (state, lifecycle, render) and calls `svc.dispose()` on teardown
 - Runs on **Vite** for dev/preview
 
 ## The five examples
 
-| Framework | Files | Bundle size | Setup time | Best for |
-|---|---|---|---|---|
-| **vanilla** | 5 | ~11 KB (gzip) | <10s | Non-framework sites, drop-in usage |
-| **react** | 5 | ~57 KB (gzip) | <10s | React 18 apps, hooks-based state |
-| **vue** | 6 | ~38 KB (gzip) | <10s | Vue 3 apps, Composition API |
-| **svelte** | 6 | ~14 KB (gzip) | <10s | Svelte 5 apps, smallest bundle |
-| **angular** | 12 | ~67 KB (gzip) | <2 min | Angular 18 apps, standalone + signals |
+| Framework | Files | Best for |
+|---|---|---|
+| **vanilla** | `src/main.ts` | Non-framework sites, drop-in usage |
+| **react** | `src/main.tsx` | React 19 apps, hooks-based state |
+| **vue** | `src/App.vue` | Vue 3 apps, Composition API |
+| **svelte** | `src/App.svelte` | Svelte 5 apps (runes), smallest bundle |
+| **angular** | `src/app/*` | Angular 22 standalone + signals |
 
-All examples work in **dev mode** and **production build** without any worker setup. Vite handles worker bundling automatically.
+All examples work in **dev mode** and **production build** without any worker setup. Vite handles worker bundling automatically. The card styles come from the single shared file `examples/_shared/example.css` (each `vite.config.ts` allows `..` / `../..` so the import resolves in dev mode too).
 
 ## Run any example
 
@@ -27,65 +27,59 @@ npm install
 npm run dev
 ```
 
-## Common API across all examples
+## Common API across all examples (v2.0.0)
 
-Every example uses the same library calls:
+Every example uses the same library calls — streaming `compress$` with a progress bar, cancel via `AbortController`, and cleanup on unmount:
 
 ```ts
-import { ImageCompression, CompressionError } from '@gkzlabs/image-compression';
+import { ImageCompression, compress$ } from '@gkzlabs/image-compression';
 
-// 1. Initialize
-const svc = new ImageCompression();
-
-// 2. Detect capabilities (one-time)
+const svc = new ImageCompression(); // tier-sized Worker Pool (v2.0.0)
 const caps = await svc.getCapabilities();
 
-// 3. Compress
-const result = await svc.compress(file, {
-  maxWidthOrHeight: 2048,
-  quality: 0.85,
-  format: 'image/jpeg',
-});
+const ac = new AbortController();
+for await (const evt of compress$(
+  file,
+  { format: 'image/webp', quality: 0.85, maxSizeMB: 0.5, signal: ac.signal },
+  svc,
+)) {
+  if ('percent' in evt) showProgress(evt.stage, evt.percent);
+  else showResult(evt); // evt.file (not evt.blob), evt.compressedSize, evt.path, …
+}
 
-// 4. Cleanup (terminates worker)
-svc.dispose();
+svc.dispose(); // terminate pooled workers
 ```
 
+`maxWidthOrHeight` is optional (no implicit 2048 default since v2.0.0) — omit it to keep the source dimensions. `result.blob` and `options.stripExif` were removed in v2.0.0; use `result.file`.
+
 The **only differences** between examples are:
-- How state is held (ref, useState, $state, signals, plain object)
-- How lifecycle is managed (onMount, useEffect, $effect, ngOnInit)
-- How DOM is rendered (template, JSX, SFC template, signals template)
+- How state is held (`useState`, `ref`, Svelte runes `$state`, Angular `signal`, plain class fields)
+- How lifecycle is managed (`useEffect`, `onMounted`/`onUnmounted`, `onMount`/`onDestroy`, `DestroyRef`, `beforeunload`)
+- How DOM is rendered (JSX, template, SFC template, signals template, `innerHTML` + listeners)
 
 ## Framework-specific patterns
 
 ### Vanilla (`examples/vanilla/`)
-- Single class, manual `innerHTML` updates
-- Re-attach event listeners after `innerHTML` overwrite
-- No lifecycle hooks — just constructor + manual cleanup
+- Renders the card once, then swaps only the result slot (`#slot`) so inputs and listeners survive
+- Revokes the previous `blob:` URL before creating a new one; cleanup on `beforeunload`
 
 ### React (`examples/react/`)
 - `useRef` for the service (persists across renders, not reactive)
-- `useState` for reactive UI
-- `useEffect` with cleanup for lifecycle
-- `useEffect` deps array = `[]` to initialize once
+- `useState` for UI, `useEffect` for lifecycle (`svc.dispose()` on unmount, `URL.revokeObjectURL` when `result` changes)
 
 ### Vue 3 (`examples/vue/`)
-- Plain `let svc` for the service (not `ref()` — ref would be reactive)
-- `ref()` for reactive UI state
-- `onMounted` + `onUnmounted` for lifecycle
-- `<script setup>` for concise SFCs
+- Module-scope `new ImageCompression()` in `<script setup>`, `onMounted` for caps, `onUnmounted` disposes
+- `watch(result, …, onCleanup)` owns the object URL lifecycle
 
 ### Svelte 5 (`examples/svelte/`)
-- Plain `let svc` for the service
-- `$state(...)` for reactive UI state
-- `$effect(() => { ... return cleanup; })` for lifecycle
-- Compatible with Svelte 4 (without runes)
+- Runes: `$state` for UI, `$derived` for the saved %, `$effect` to create/revoke the preview URL
+- Mounted with `mount(App, { target })` (Svelte 5 API, not `new App(...)`)
 
-### Angular 18 (`examples/angular/`)
-- Class field `private svc = new ImageCompression()` (created eagerly)
-- `signal<T>()` for reactive state
-- `OnInit` + `OnDestroy` for lifecycle
-- Uses **Vite** (not Angular CLI) for dev server
+### Angular 22 (`examples/angular/`)
+- Class field `private readonly svc = new ImageCompression()`
+- `signal()` for reactive state, `computed()` for the saved %
+- `inject(DestroyRef).onDestroy(...)` for cleanup (no `ngOnDestroy` boilerplate)
+- Uses **Vite + `@analogjs/vite-plugin-angular`** (see `examples/angular-cli` for the CLI variant)
 
 ## See also
 
