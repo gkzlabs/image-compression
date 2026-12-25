@@ -144,6 +144,7 @@ npm run lint           # tsc --noEmit (tsconfig.json; spec files excluded)
 npm run typecheck:test # spec files (tsconfig.test.json)
 npm run build          # ESM + CJS bundle + worker
 npm run size           # size-limit budgets: 20 KB main / 6 KB worker (14.71 kB / 5.25 kB brotlied at v1.6.1)
+npm run check:package  # publint + arethetypeswrong on the packed tarball (exports/types resolution)
 ```
 
 Last recorded coverage (v1.6.1): statements 83.92% · branches 78.65% · functions 90.95% · lines 86.60%.

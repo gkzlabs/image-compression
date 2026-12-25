@@ -40,6 +40,29 @@ rmSync(outdir, { recursive: true, force: true });
 console.log('[build] Generating TypeScript declarations...');
 execSync('npx tsc -p tsconfig.build.json', { stdio: 'inherit' });
 
+// Step 1b: node16-compatible declarations. tsc emits relative specifiers
+// without extensions ('./service'); under `moduleResolution: node16` a .d.ts
+// inside `"type": "module"` must reference them as './service.js' or TS/attw
+// reports an internal resolution error. Append .js to every relative
+// specifier, then write the CJS types entry (`require` condition) that
+// re-exports the same API surface. Verified with publint + attw.
+let rewrittenDecls = 0;
+for (const file of readdirSync(outdir)) {
+  if (!file.endsWith('.d.ts')) continue;
+  const path = join(outdir, file);
+  const src = readFileSync(path, 'utf8');
+  const out = src.replace(
+    /(\bfrom\s+|\bimport\s*\(\s*)(['"])\.\/([^'"]+?)\2/g,
+    (m, lead, q, spec) => (spec.endsWith('.js') ? m : `${lead}${q}./${spec}.js${q}`),
+  );
+  if (out !== src) {
+    writeFileSync(path, out);
+    rewrittenDecls++;
+  }
+}
+writeFileSync(join(outdir, 'index.d.cts'), "export * from './index.js';\n");
+console.log(`[build] ✓ Declarations normalised (${rewrittenDecls} files) + dist/index.d.cts`);
+
 // Step 2: Bundle worker.ts into a standalone ESM file (dist/worker.js) —
 // the single worker artifact shipped to consumers.
 //
