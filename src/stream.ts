@@ -17,6 +17,7 @@ import type {
   CompressionResult,
 } from './types';
 import type { ImageCompression } from './service';
+import { resolveConcurrency } from './concurrency';
 
 /**
  * Per-file progress event emitted during `compressAll$()`.
@@ -180,7 +181,8 @@ export function compressAll$(
 ): AsyncIterable<CompressAllStreamEvent> {
   // v1.3.3: `options.maxConcurrency` is the supported way to bound parallelism;
   // the positional third argument is deprecated but still honoured.
-  const concurrency = options.maxConcurrency ?? maxConcurrent;
+  // v2.0.1 fix: same resolver as compressAll/compressAllSettled — NaN hangs gone.
+  const concurrency = resolveConcurrency(options.maxConcurrency ?? maxConcurrent, files.length);
   return {
     [Symbol.asyncIterator](): AsyncIterator<CompressAllStreamEvent> {
       if (files.length === 0) {

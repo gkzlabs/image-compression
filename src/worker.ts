@@ -231,6 +231,10 @@ const api: ImageWorkerApi = {
               backgroundColor,
             },
             ladder,
+            // v2.0.1 perf: the initial transform encode above already produced
+            // this exact frame at baseQuality — reuse it as the ladder's first
+            // probe instead of encoding the same pixels twice.
+            out.blob,
           );
           bitmap.close();
           emit('encoding', 95);
@@ -299,6 +303,9 @@ const api: ImageWorkerApi = {
         height,
         { sharpen: sharpenStrength, colorSpace: actualColorSpace, backgroundColor },
         ladder,
+        // v2.0.1 perf: reuse the plain encode above as the ladder's first
+        // probe (same pixels, same baseQuality) — no duplicate encode.
+        blob,
       );
       bitmap.close();
       emit('encoding', 95);

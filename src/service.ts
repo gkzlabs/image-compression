@@ -1,3 +1,4 @@
+import { resolveConcurrency } from './concurrency';
 import { detectCapabilities } from './capabilities';
 import {
   createCanvas2D,
@@ -109,29 +110,34 @@ export interface WorkerCapabilityProbeResult {
 }
 let sharedDetectCapabilities: Promise<DeviceCapabilities> | null = null;
 let sharedWorkerCapabilitiesProbe: Promise<WorkerCapabilityProbeResult | null> | null = null;
+/** Shared cache of format-encode probes; a pending Promise dedupes concurrent misses. */
+export type FormatSupportCacheEntry = boolean | Promise<boolean>;
+export const sharedFormatSupportCache = new Map<string, FormatSupportCacheEntry>();
 
 /** v1.6.1 internal test hook: forget the shared capability probes. */
 export function resetCapabilitiesCache(): void {
   sharedDetectCapabilities = null;
   sharedWorkerCapabilitiesProbe = null;
+  sharedFormatSupportCache.clear();
+}
+
+async function formatIsSupported(format: string): Promise<boolean> {
+  const cached = sharedFormatSupportCache.get(format);
+  if (cached !== undefined) return cached;
+  const probe = canEncodeFormat(format).then((supported) => {
+    sharedFormatSupportCache.set(format, supported);
+    return supported;
+  });
+  sharedFormatSupportCache.set(format, probe);
+  // Defensive: if the probe ever rejects, evict this entry so a later call can retry.
+  probe.catch(() => {
+    if (sharedFormatSupportCache.get(format) === probe) sharedFormatSupportCache.delete(format);
+  });
+  return probe;
 }
 
 /**
- * v1.6.0: batch concurrency resolution for `compressAllSettled()` — mirrors
- * `compressAll()` semantics (default 2; `0`/negative = unlimited) while also
- * clamping NaN and the (0, 1) interval to 1 worker (a 0-worker pool would
- * resolve an array of holes without running anything).
- */
-function resolveConcurrency(maxConcurrency: number | undefined, total: number): number {
-  if (total === 0) return 0;
-  if (maxConcurrency === undefined || Number.isNaN(maxConcurrency)) {
-    return Math.min(2, total);
-  }
-  if (maxConcurrency <= 0) return total;
-  return Math.min(Math.max(1, Math.floor(maxConcurrency)), total);
-}
-
-/** v1.6.0: normalize any thrown value into a `CompressionError`. */
+ * v1.6.0: normalize any thrown value into a `CompressionError`. */
 function toCompressionError(err: unknown): CompressionError {
   if (err instanceof CompressionError) return err;
   if (err instanceof DOMException && err.name === 'AbortError') {
@@ -256,8 +262,6 @@ export class ImageCompression {
   private capabilitiesPromise: Promise<DeviceCapabilities> | null = null;
   /** v2.0.0: tier-sized pool of RPC Workers (lazy-spawn, FIFO queue, idle shrink). */
   private pool: WorkerPool<PooledWorker> | null = null;
-  /** Cache of format-encode support probes (per instance, avoids re-probing) */
-  private formatSupportCache = new Map<string, boolean>();
 
   /**
    * @param config v2.0.0: optional Worker pool settings
@@ -365,10 +369,7 @@ export class ImageCompression {
    * @returns A format the browser can encode (never 'image/avif' if unsupported)
    */
   async resolveOutputFormat(requested: string): Promise<OutputFormat> {
-    const cached = this.formatSupportCache.get(requested);
-    if (cached !== undefined) return cached ? (requested as OutputFormat) : await this.fallbackFormat(requested);
-    const supported = await canEncodeFormat(requested);
-    this.formatSupportCache.set(requested, supported);
+    const supported = await formatIsSupported(requested);
     return supported ? (requested as OutputFormat) : await this.fallbackFormat(requested);
   }
 
@@ -377,10 +378,7 @@ export class ImageCompression {
     const ladder: string[] = ['image/webp', 'image/jpeg'];
     for (const candidate of ladder) {
       if (candidate === requested) continue;
-      const cached = this.formatSupportCache.get(candidate);
-      const supported = cached ?? (await canEncodeFormat(candidate));
-      if (cached === undefined) this.formatSupportCache.set(candidate, supported);
-      if (supported) return candidate as OutputFormat;
+      if (await formatIsSupported(candidate)) return candidate as OutputFormat;
     }
     return 'image/jpeg';
   }
@@ -930,7 +928,9 @@ export class ImageCompression {
     // v1.3.3: `options.maxConcurrency` is the supported way to set this — the
     // third positional argument forced callers to pass an empty options object
     // just to reach it. The old form keeps working, so this is not a break.
-    const concurrency = options.maxConcurrency ?? maxConcurrent ?? 2;
+    // v2.0.1 fix: share `resolveConcurrency` with `compressAllSettled()` — a
+    // NaN previously failed every loop condition and left the Promise hanging.
+    const concurrency = resolveConcurrency(options.maxConcurrency ?? maxConcurrent, files.length);
 
     return new Promise<(CompressionResult | null)[]>((resolve, reject) => {
       const results: (CompressionResult | null)[] = new Array(files.length).fill(null);
@@ -1778,6 +1778,9 @@ export class ImageCompression {
           ...(options.minQuality !== undefined ? { minQuality: options.minQuality } : {}),
           ...(options.minDimension !== undefined ? { minDimension: options.minDimension } : {}),
         },
+        // v2.0.1 perf: result.file is already encoded at (result.width×height,
+        // baseQuality) — reuse it as the first ladder probe (no duplicate base encode).
+        result.file,
       );
 
       if (!shrunk) {

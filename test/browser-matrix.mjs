@@ -216,6 +216,23 @@ async function runEngine(playwright, engine, origin, fixtureBase64) {
       record(engine, 'ladder surface reuse (maxSizeMB + sharpen + bg)', 'FAIL', JSON.stringify(surface).slice(0, 160));
     }
 
+    // 7. v2.0.1 — initialBase pixel parity (worker + main-thread paths)
+    for (const [kind, forcePath] of [['worker', 'offscreen-worker'], ['main', 'canvas-main']]) {
+      const parity = await probe('ladderParityProbe', { forcePath });
+      if (parity.hung) {
+        record(engine, `initialBase pixel parity ${kind} (mirror + sharpen + bg)`, 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);
+      } else if (parity.ok) {
+        record(
+          engine,
+          `initialBase pixel parity ${kind} (mirror + sharpen + bg)`,
+          'PASS',
+          `path=${parity.path} ${parity.width}x${parity.height} byte-identical=${parity.sameBytes} corner=(${parity.corner.slice(0, 3).join(',')}) right=(${parity.right.slice(0, 3).join(',')})`,
+        );
+      } else {
+        record(engine, `initialBase pixel parity ${kind} (mirror + sharpen + bg)`, 'FAIL', JSON.stringify(parity).slice(0, 180));
+      }
+    }
+
     record(
       engine,
       'no uncaught page errors',
