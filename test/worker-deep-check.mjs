@@ -327,6 +327,31 @@ async function main() {
       );
     }
 
+    // ── 4b. v2.0.0 WorkerPool: parallel batch uses up to maxWorkers, idle shrink ─
+    {
+      const pool = await page.evaluate(
+        ({ fixtureBase64, name }) =>
+          window.__icSmoke.batchCompressions({
+            count: 4,
+            fixtureBase64,
+            name,
+            options: { quality: 0.8, maxWidthOrHeight: 1024, format: 'image/jpeg' },
+            config: { maxWorkers: 2, workerIdleTimeoutMs: 400 },
+            idleWaitMs: 900,
+          }),
+        { fixtureBase64: bigBase64, name: fixtureName },
+      );
+      const allWorker = pool.paths.every((p) => String(p).endsWith('worker'));
+      const ok = pool.paths.length === 4 && allWorker && pool.created === 2 && pool.terminatedWhileIdle >= 2;
+      record(
+        'v2.0.0 WorkerPool: 4 parallel compressions spawn 2 workers, idle shrink terminates them',
+        ok ? 'PASS' : 'FAIL',
+        ok
+          ? `paths=${[...new Set(pool.paths)].join(',')} created=${pool.created} → idleTerminated=${pool.terminatedWhileIdle} total=${pool.totalMs}ms (per-run ${pool.durations.join('/')}ms)`
+          : `paths=${pool.paths.join(',')} created=${pool.created} idleTerminated=${pool.terminatedWhileIdle}`,
+      );
+    }
+
     // ── 5. dispose() mid-flight must settle, never hang ─────────────────────
     {
       const disposed = await runCase(page, {

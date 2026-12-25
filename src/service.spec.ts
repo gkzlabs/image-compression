@@ -29,8 +29,8 @@ describe('ImageCompression', () => {
       const file = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'test.jpg', { type: 'image/jpeg' });
       const result = await svc.compress(file, { forceServer: true });
       expect(result.path).toBe('server-fallback');
-      expect(result.blob).toBeInstanceOf(Blob);
-      expect(result.blob.size).toBe(file.size);
+      expect(result.file).toBeInstanceOf(Blob);
+      expect(result.file.size).toBe(file.size);
       expect(result.originalSize).toBe(file.size);
     });
   });

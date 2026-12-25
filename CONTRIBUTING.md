@@ -134,7 +134,7 @@ Examples:
 ### Running tests
 
 ```bash
-npm test               # 434 passed, 5 skipped, 46 files
+npm test               # 446 passed, 5 skipped, 47 files
 npm run test:watch     # watch mode
 npm run test:coverage  # v8 coverage + thresholds (lines ≥80, stmts ≥78, branches ≥72, funcs ≥85)
 npm run test:browser   # real Chromium: every cascade path, __IC_WORKER_URL, worker-404 fallback

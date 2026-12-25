@@ -37,7 +37,7 @@ import type { TargetSizeLadderOptions, TargetSizeLadderResult } from './target-s
  */
 export async function resizeOffscreen(
   file: File | Blob,
-  maxWidthOrHeight: number,
+  maxWidthOrHeight: number | undefined,
   colorSpace: ColorSpace = 'srgb',
 ): Promise<{ bitmap: ImageBitmap; width: number; height: number }> {
   const bitmap = await decodeImageBitmap(file, colorSpace);
@@ -47,7 +47,10 @@ export async function resizeOffscreen(
   // Without this guard, 0 would compute targetW=0 → new OffscreenCanvas(0,0)
   // → transferToImageBitmap() throws "ImageBitmap construction failed" and
   // the whole cascade falls through to server-fallback.
+  // v2.0.0: `undefined` also means no resize (the library no longer defaults
+  // to 2048). Only an explicit positive number triggers a downscale.
   if (
+    maxWidthOrHeight === undefined ||
     maxWidthOrHeight <= 0 ||
     (srcW <= maxWidthOrHeight && srcH <= maxWidthOrHeight)
   ) {

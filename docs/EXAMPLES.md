@@ -70,7 +70,7 @@ interface DeviceCapabilities {
 }
 
 interface CompressionOptions {
-  maxWidthOrHeight?: number;            // default 2048
+  maxWidthOrHeight?: number;            // optional — omit for original dimensions (no default since v2.0.0)
   quality?: number;                     // 0-1, default 0.85
   format?: 'image/jpeg' | 'image/webp' | 'image/png' | 'image/avif';  // default 'image/jpeg'
   maxSizeMB?: number;                   // v1.1.0: binary-search quality + dimension ladder
@@ -782,11 +782,10 @@ v0.6+ broke the API in two ways:
 const file: File = await svc.compress(file);
 // file.name === `${original-name}.jpg`
 
-// v0.6+
+// v0.6+ (v2.0.0: result.blob removed — use result.file)
 const result: CompressionResult = await svc.compress(file);
-const blob = result.blob;            // Blob, not File
-const name = result.name;            // string, not on the blob
-const file = new File([blob], name); // wrap manually
+const file = result.file;            // File (extends Blob), named with the new extension
+const name = result.name;            // same as result.file.name
 ```
 
 ### 2. Observable removed

@@ -62,11 +62,17 @@ describe('module-level capability cache (v1.6.1)', () => {
       probeWorkerPath: vi.fn().mockResolvedValue(true),
     };
     const getWorker = vi
-      .spyOn(ImageCompression.prototype as unknown as { getWorker: () => Promise<unknown> }, 'getWorker')
-      .mockResolvedValue(probe);
+      .spyOn(
+        ImageCompression.prototype as unknown as { createPooledWorker: () => unknown },
+        'createPooledWorker',
+      )
+      .mockImplementation(() => ({proxy: probe, raw: {}, terminate: vi.fn()}));
 
     const a = new ImageCompression();
     const b = new ImageCompression();
+    // The probe runs after capabilities are detected; set them directly.
+    (a as unknown as { capabilities: DeviceCapabilities }).capabilities = {...baseCaps, tier: 'high'};
+    (b as unknown as { capabilities: DeviceCapabilities }).capabilities = {...baseCaps, tier: 'high'};
     const first = await (
       a as unknown as { probeWorkerCapabilities: () => Promise<unknown> }
     ).probeWorkerCapabilities();
@@ -88,10 +94,17 @@ describe('module-level capability cache (v1.6.1)', () => {
 
   it('does not cache a null worker probe — later calls retry', async () => {
     const getWorker = vi
-      .spyOn(ImageCompression.prototype as unknown as { getWorker: () => Promise<unknown> }, 'getWorker')
-      .mockResolvedValue(null);
+      .spyOn(
+        ImageCompression.prototype as unknown as { createPooledWorker: () => unknown },
+        'createPooledWorker',
+      )
+      .mockImplementation(() => {
+        throw new Error('no worker in this environment');
+      });
     const a = new ImageCompression();
     const b = new ImageCompression();
+    (a as unknown as { capabilities: DeviceCapabilities }).capabilities = {...baseCaps};
+    (b as unknown as { capabilities: DeviceCapabilities }).capabilities = {...baseCaps};
     await expect(
       (a as unknown as { probeWorkerCapabilities: () => Promise<unknown> }).probeWorkerCapabilities(),
     ).resolves.toBeNull();

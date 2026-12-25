@@ -45,7 +45,6 @@ function makeJpegBlob(width: number, height: number, quality = 0.9): Blob {
 
 const baseResult = (blob: Blob, width = 100, height = 100): CompressionResult => ({
   file: new File([blob], 'x.jpg', { type: 'image/jpeg' }),
-  blob,
   name: 'x.jpg',
   originalSize: blob.size,
   compressedSize: blob.size,

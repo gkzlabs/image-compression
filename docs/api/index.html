@@ -11,194 +11,440 @@
 <div class="tsd-panel tsd-typography"><h1 id="gkzlabsimage-compression" class="tsd-anchor-link">@gkzlabs/image-compression<a href="#gkzlabsimage-compression" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h1>
 <p><a href="https://www.npmjs.com/package/@gkzlabs/image-compression"><img src="https://img.shields.io/npm/v/@gkzlabs/image-compression" alt="npm version"></a>
 <a href="https://www.npmjs.com/package/@gkzlabs/image-compression"><img src="https://img.shields.io/npm/dm/@gkzlabs/image-compression" alt="npm downloads"></a>
-<a href="https://www.npmjs.com/package/@gkzlabs/image-compression"><img src="https://img.shields.io/npm/dw/@gkzlabs/image-compression" alt="npm monthly"></a>
-<a href="https://socket.dev/npm/package/@gkzlabs/image-compression"><img src="https://badge.socket.dev/npm/package/@gkzlabs/image-compression/latest" alt="Socket Badge"></a></p>
-<!--
-  Socket's live badge, from its current host `badge.socket.dev` (the older
-  `socket.dev/api/badge/npm/package/...` endpoint answers non-interactive requests
-  with a Cloudflare challenge, which is why it rendered broken here).
-  `/latest` tracks the newest release; pin a version (`.../1.3.3`) to freeze it.
-  Verified through GitHub's camo proxy: HTTP 200, image/svg+xml.
-  Fallback if this host ever breaks again: swap the image for the shields.io
-  endpoint badge reading `.github/socket-score.json`, which
-  .github/workflows/socket-score.yml keeps current from Socket's API.
--->
-<p><a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License"></a>
-<a href="https://www.npmjs.com/package/@gkzlabs/image-compression"><img src="https://img.shields.io/badge/dependencies-0-brightgreen" alt="Zero Dependencies"></a>
-<a href="https://github.com/gkzlabs/image-compression/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gkzlabs/image-compression/ci.yml?branch=main&amp;label=CI" alt="CI"></a>
-<a href="https://gkzlabs.github.io/image-compression/"><img src="https://img.shields.io/github/actions/workflow/status/gkzlabs/image-compression/deploy-examples.yml?branch=main&amp;label=examples" alt="Deploy Examples"></a>
-<a href="https://gkzlabs.github.io/image-compression/"><img src="https://img.shields.io/badge/demo-live-success" alt="GitHub Pages"></a>
 <a href="https://bundlephobia.com/package/@gkzlabs/image-compression"><img src="https://img.shields.io/bundlephobia/minzip/@gkzlabs/image-compression" alt="Bundle Size"></a>
-<a href="#tests"><img src="https://img.shields.io/badge/tests-passing-brightgreen.svg" alt="Tests"></a>
-<a href="https://docs.npmjs.com/generating-provenance-statements"><img src="https://img.shields.io/badge/npm-provenance-blue" alt="Provenance"></a>
-<a href="https://www.bestpractices.dev/projects/16644"><img src="https://www.bestpractices.dev/projects/16644/badge" alt="OpenSSF Best Practices"></a></p>
-<p><strong>🎮 <a href="https://gkzlabs.github.io/image-compression/">Try the live demo</a></strong> — 5 framework examples (React, Vue, Svelte, Angular, Vanilla) running in your browser. No install.</p>
-<blockquote>
-<p><strong>Framework-agnostic image compression for the browser.</strong>
-Pure web APIs. <strong>Zero runtime dependencies.</strong></p>
-</blockquote>
-<p>A modern, progressive-enhancement image compression library that runs entirely in the browser using native Web APIs. Works with <strong>any</strong> frontend framework (Angular, React, Vue, Svelte) or vanilla JS.</p>
-<h3 id="🚀-quick-start-3-lines" class="tsd-anchor-link">🚀 Quick Start (3 lines)<a href="#🚀-quick-start-3-lines" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<a href="https://github.com/gkzlabs/image-compression/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gkzlabs/image-compression/ci.yml?branch=main&amp;label=CI" alt="CI"></a>
+<a href="https://github.com/gkzlabs/image-compression/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License"></a></p>
+<p>Framework-agnostic image compression for the browser. Pure web APIs (WebCodecs, OffscreenCanvas, Worker Pool), zero runtime dependencies, ESM + CJS with TypeScript types.</p>
 <pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">ImageCompression</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">result</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-6">ImageCompression</span><span class="hl-1">().</span><span class="hl-6">compress</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, { </span><span class="hl-2">maxWidthOrHeight:</span><span class="hl-1"> </span><span class="hl-7">2048</span><span class="hl-1">, </span><span class="hl-2">quality:</span><span class="hl-1"> </span><span class="hl-7">0.85</span><span class="hl-1"> });</span><br/><span class="hl-8">// → { file, compressedSize, width, height, mimeType, path, ... }</span>
 </code><button type="button">Copy</button></pre>
 
+<p><a href="https://compress.gkz.info">Live demo</a> · <a href="https://gkzlabs.github.io/image-compression/">Framework examples</a> · <a href="https://github.com/gkzlabs/image-compression/tree/main/docs/api">API reference</a></p>
 <p align="center">
   <img src="https://github.com/gkzlabs/image-compression/raw/main/docs/assets/demo-screenshot.png" alt="Live demo — compress.gkz.info" width="720">
 </p>
-<blockquote>
-<p>🎬 <strong>Want the full experience?</strong> <a href="https://compress.gkz.info">Try the live demo</a> (full-featured) or the <a href="https://gkzlabs.github.io/image-compression/">5 framework examples</a>.</p>
-</blockquote>
-<h2 id="✨-features" class="tsd-anchor-link">✨ Features<a href="#✨-features" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<ul>
-<li>🚀 <strong>4-path cascade</strong> — WebCodecs → OffscreenCanvas → Canvas2D → server-fallback</li>
-<li>🎯 <strong>Target-size mode</strong> — <code>maxSizeMB</code> guarantees the output fits under a size budget (<strong>binary-search quality</strong> finds the highest usable quality, then a dimension ladder — v1.1.0 replaced the old fixed quality ladder)</li>
-<li>🎚️ <strong>Strict target size</strong> <em>(v1.4.0)</em> — <code>targetSizeStrict: true</code> keeps shrinking past the default floors (quality → <code>minQuality</code>, dimensions → <code>minDimension</code> px) so the budget is actually met; the outcome is machine-readable via <code>result.targetMet</code>, plus <code>outputQuality</code> / <code>outputScale</code> for the step that produced the bytes</li>
-<li>🛡️ <strong>Decompression-bomb guard</strong> <em>(v1.5.0)</em> — <code>maxPixels</code> parses the file <strong>header</strong> (no decode) and throws <code>FILE_TOO_LARGE</code> for a 4 KB file that claims 100 000 × 100 000 pixels; <code>readImageDimensions()</code> is exported for pre-flight checks</li>
-<li>🖼️ <strong>AVIF / WebP / JPEG / PNG output</strong> — <code>format: 'image/avif'</code> encodes 30-50% smaller than JPEG, with automatic fallback on browsers that can't encode AVIF</li>
-<li>✨ <strong><code>qualityBoost</code></strong> — WebP/AVIF quality is raised (+0.1) so photos land near JPEG-at-<code>quality</code> size while looking sharper; low-detail content may grow (see caveat in options)</li>
-<li>🪄 <strong><code>sharpen</code></strong> — optional post-resize unsharp-mask (0..1, default 0 = off) to restore edge definition lost during downscaling</li>
-<li>🔍 <strong>Multi-step downscale</strong> — downscaling in ~50% halving steps (same technique as Sharp/Photoshop) preserves noticeably more detail than a single one-shot draw</li>
-<li>🔄 <strong>Manual rotation</strong> — <code>rotate: 0 | 90 | 180 | 270</code> (overrides EXIF auto-rotation) — <strong>runs in the Worker since v1.2.0</strong>, so transforms on large files don't jank the UI thread</li>
-<li>🪞 <strong>Mirror/flip</strong> — <code>mirror: 'horizontal' | 'vertical'</code></li>
-<li>📐 <strong>Exact resize</strong> — <code>width</code> / <code>height</code> / <code>keepAspectRatio</code> for precise dimensions</li>
-<li>🖼️ <strong>Auto EXIF rotation</strong> — vertical phone photos auto-orient correctly</li>
-<li>🌊 <strong>Streaming API</strong> — <code>compress$()</code> and <code>compressAll$()</code> return native <code>AsyncIterable</code> (no RxJS needed)</li>
-<li>🖼️ <strong>Responsive <code>&lt;picture&gt;</code> in one call</strong> — <code>toPictureSet()</code> encodes AVIF/WebP + JPEG fallback, skips formats the engine can't produce, and returns markup + object URLs (v1.3.3)</li>
-<li>⚙️ <strong>Bounded batch parallelism</strong> — <code>options.maxConcurrency</code> on <code>compressAll()</code> / <code>compressAll$()</code> (v1.3.3; the old positional argument still works)</li>
-<li>📦 <strong>Framework-agnostic</strong> — Zero dependencies on Angular, React, or RxJS</li>
-<li>🖼️ <strong>HEIC decode</strong> — native <code>ImageDecoder</code> first, else the optional <code>heic2any</code> decoder (declared optional peer) or any decoder module via <code>__IC_HEIC2ANY_URL</code></li>
-<li>⚡ <strong>Smart pass-through</strong> — Skip compression for already-small JPEGs (<code>passThroughUnderBytes</code>)</li>
-<li>🛑 <strong>Cancellable</strong> — <code>AbortSignal</code> support for clean cancellation</li>
-<li>🧪 <strong>Well-tested</strong> — 328 unit tests (+5 skipped) + two real-browser suites (worker thread evidence, pixel checks)</li>
-<li>📱 <strong>Mobile-friendly</strong> — Bounded concurrency (default 2) prevents OOM on phones</li>
-</ul>
-<h2 id="📦-installation" class="tsd-anchor-link">📦 Installation<a href="#📦-installation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<pre><code class="bash"><span class="hl-6">npm</span><span class="hl-1"> </span><span class="hl-3">install</span><span class="hl-1"> </span><span class="hl-3">@gkzlabs/image-compression</span><br/><span class="hl-8"># or install directly from GitHub</span><br/><span class="hl-6">npm</span><span class="hl-1"> </span><span class="hl-3">install</span><span class="hl-1"> </span><span class="hl-3">git+ssh://git@github.com/gkzlabs/image-compression.git</span>
-</code><button type="button">Copy</button></pre>
+<h2 id="features" class="tsd-anchor-link">Features<a href="#features" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The library uses the best encoder the browser offers and falls back cleanly:</p>
+<pre><code><span class="hl-2">webcodecs</span><span class="hl-1">-</span><span class="hl-2">worker</span><span class="hl-1"> → </span><span class="hl-2">offscreen</span><span class="hl-1">-</span><span class="hl-2">worker</span><span class="hl-1"> → </span><span class="hl-2">canvas</span><span class="hl-1">-</span><span class="hl-2">main</span><span class="hl-1"> → </span><span class="hl-2">server</span><span class="hl-1">-</span><span class="hl-2">fallback</span>
+</code><button>Copy</button></pre>
 
-<h2 id="🚀-quick-start" class="tsd-anchor-link">🚀 Quick Start<a href="#🚀-quick-start" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<h3 id="promise-based-vanilla-js" class="tsd-anchor-link">Promise-based (vanilla JS)<a href="#promise-based-vanilla-js" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">ImageCompression</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">svc</span><span class="hl-1"> = </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-6">ImageCompression</span><span class="hl-1">();</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">result</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">compress</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, { </span><span class="hl-2">quality:</span><span class="hl-1"> </span><span class="hl-7">0.85</span><span class="hl-1">, </span><span class="hl-2">maxWidthOrHeight:</span><span class="hl-1"> </span><span class="hl-7">2048</span><span class="hl-1"> });</span><br/><br/><span class="hl-2">console</span><span class="hl-1">.</span><span class="hl-6">log</span><span class="hl-1">(</span><span class="hl-2">result</span><span class="hl-1">.</span><span class="hl-2">file</span><span class="hl-1">.</span><span class="hl-2">name</span><span class="hl-1">);      </span><span class="hl-8">// &quot;photo.jpg&quot;</span><br/><span class="hl-2">console</span><span class="hl-1">.</span><span class="hl-6">log</span><span class="hl-1">(</span><span class="hl-2">result</span><span class="hl-1">.</span><span class="hl-2">path</span><span class="hl-1">);            </span><span class="hl-8">// &quot;webcodecs-worker&quot; | &quot;offscreen-worker&quot; | &quot;canvas-main&quot; | &quot;server-fallback&quot;</span><br/><span class="hl-2">console</span><span class="hl-1">.</span><span class="hl-6">log</span><span class="hl-1">(</span><span class="hl-2">result</span><span class="hl-1">.</span><span class="hl-2">compressedSize</span><span class="hl-1">);  </span><span class="hl-8">// bytes</span><br/><br/><span class="hl-8">// Cleanup when done</span><br/><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">dispose</span><span class="hl-1">();</span>
-</code><button type="button">Copy</button></pre>
-
-<h3 id="streaming-asynciterable" class="tsd-anchor-link">Streaming (AsyncIterable)<a href="#streaming-asynciterable" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">compress$</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-0">for</span><span class="hl-1"> </span><span class="hl-0">await</span><span class="hl-1"> (</span><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">evt</span><span class="hl-1"> </span><span class="hl-4">of</span><span class="hl-1"> </span><span class="hl-6">compress$</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, { </span><span class="hl-2">quality:</span><span class="hl-1"> </span><span class="hl-7">0.85</span><span class="hl-1"> }, </span><span class="hl-2">svc</span><span class="hl-1">)) {</span><br/><span class="hl-1">  </span><span class="hl-0">if</span><span class="hl-1"> (</span><span class="hl-3">&#39;percent&#39;</span><span class="hl-1"> </span><span class="hl-4">in</span><span class="hl-1"> </span><span class="hl-2">evt</span><span class="hl-1">) {</span><br/><span class="hl-1">    </span><span class="hl-8">// CompressionProgress</span><br/><span class="hl-1">    </span><span class="hl-2">console</span><span class="hl-1">.</span><span class="hl-6">log</span><span class="hl-1">(</span><span class="hl-3">`[</span><span class="hl-4">${</span><span class="hl-2">evt</span><span class="hl-9">.</span><span class="hl-2">percent</span><span class="hl-4">}</span><span class="hl-3">%] </span><span class="hl-4">${</span><span class="hl-2">evt</span><span class="hl-9">.</span><span class="hl-2">stage</span><span class="hl-4">}</span><span class="hl-3">`</span><span class="hl-1">);</span><br/><span class="hl-1">  } </span><span class="hl-0">else</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-8">// CompressionResult</span><br/><span class="hl-1">    </span><span class="hl-2">console</span><span class="hl-1">.</span><span class="hl-6">log</span><span class="hl-1">(</span><span class="hl-3">&#39;Done:&#39;</span><span class="hl-1">, </span><span class="hl-2">evt</span><span class="hl-1">.</span><span class="hl-2">file</span><span class="hl-1">.</span><span class="hl-2">name</span><span class="hl-1">);</span><br/><span class="hl-1">  }</span><br/><span class="hl-1">}</span>
-</code><button type="button">Copy</button></pre>
-
-<h3 id="angular-wrapper-package" class="tsd-anchor-link">Angular (wrapper package)<a href="#angular-wrapper-package" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">ImageCompressionService</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;angular-image-compression&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-1">@</span><span class="hl-6">Component</span><span class="hl-1">({ ... })</span><br/><span class="hl-0">export</span><span class="hl-1"> </span><span class="hl-4">class</span><span class="hl-1"> </span><span class="hl-10">MyComponent</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-4">private</span><span class="hl-1"> </span><span class="hl-2">svc</span><span class="hl-1"> = </span><span class="hl-6">inject</span><span class="hl-1">(</span><span class="hl-2">ImageCompressionService</span><span class="hl-1">);</span><br/><br/><span class="hl-1">  </span><span class="hl-4">async</span><span class="hl-1"> </span><span class="hl-6">onFile</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">: </span><span class="hl-10">File</span><span class="hl-1">) {</span><br/><span class="hl-1">    </span><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">result</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-4">this</span><span class="hl-1">.</span><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">compress</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, { </span><span class="hl-2">quality:</span><span class="hl-1"> </span><span class="hl-7">0.85</span><span class="hl-1"> });</span><br/><span class="hl-1">    </span><span class="hl-8">// Observable variants: this.svc.compress$(file).subscribe(...)</span><br/><span class="hl-1">  }</span><br/><span class="hl-1">}</span>
-</code><button type="button">Copy</button></pre>
-
-<h2 id="📊-api-surface" class="tsd-anchor-link">📊 API Surface<a href="#📊-api-surface" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<h3 id="class" class="tsd-anchor-link"><code>ImageCompression</code> class<a href="#class" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<pre><code class="ts"><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-6">ImageCompression</span><span class="hl-1">();</span><br/><span class="hl-1">.</span><span class="hl-6">compress</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">: </span><span class="hl-2">File</span><span class="hl-1"> | </span><span class="hl-2">Blob</span><span class="hl-1">, </span><span class="hl-2">options</span><span class="hl-1">?: </span><span class="hl-2">CompressionOptions</span><span class="hl-1">): </span><span class="hl-10">Promise</span><span class="hl-1">&lt;</span><span class="hl-2">CompressionResult</span><span class="hl-1">&gt;</span><br/><span class="hl-1">.</span><span class="hl-6">compressAll</span><span class="hl-1">(</span><span class="hl-2">files</span><span class="hl-1">: (</span><span class="hl-2">File</span><span class="hl-1">|</span><span class="hl-2">Blob</span><span class="hl-1">)[], </span><span class="hl-2">options</span><span class="hl-1">?, </span><span class="hl-2">maxConcurrent</span><span class="hl-1">?): </span><span class="hl-10">Promise</span><span class="hl-1">&lt;(</span><span class="hl-2">CompressionResult</span><span class="hl-1">|</span><span class="hl-4">null</span><span class="hl-1">)[]&gt;</span><br/><span class="hl-1">.</span><span class="hl-6">compressAllSettled</span><span class="hl-1">(</span><span class="hl-2">files</span><span class="hl-1">: </span><span class="hl-6">readonly</span><span class="hl-1"> (</span><span class="hl-2">File</span><span class="hl-1">|</span><span class="hl-2">Blob</span><span class="hl-1">)[], </span><span class="hl-2">options</span><span class="hl-1">?): </span><span class="hl-10">Promise</span><span class="hl-1">&lt;</span><span class="hl-2">BatchItemResult</span><span class="hl-1">[]&gt;  </span><span class="hl-8">// v1.6.0</span><br/><span class="hl-1">.</span><span class="hl-6">getCapabilities</span><span class="hl-1">(): </span><span class="hl-10">Promise</span><span class="hl-1">&lt;</span><span class="hl-2">DeviceCapabilities</span><span class="hl-1">&gt;</span><br/><span class="hl-1">.</span><span class="hl-6">terminate</span><span class="hl-1">(): </span><span class="hl-4">void</span><span class="hl-1">   </span><span class="hl-8">// Stop the Web Worker</span><br/><span class="hl-1">.</span><span class="hl-6">dispose</span><span class="hl-1">(): </span><span class="hl-4">void</span><span class="hl-1">     </span><span class="hl-8">// Same as terminate (for symmetry with framework lifecycles)</span>
-</code><button type="button">Copy</button></pre>
-
-<pre><code class="ts"><span class="hl-8">// v1.6.0 — stateless helpers (one shared service, 30s idle worker timeout)</span><br/><span class="hl-0">import</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-2">compressImage</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">compressImagesSettled</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">disposeSharedCompression</span><span class="hl-1">,</span><br/><span class="hl-1">} </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">result</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-6">compressImage</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, { </span><span class="hl-2">quality:</span><span class="hl-1"> </span><span class="hl-7">0.85</span><span class="hl-1"> });</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">settled</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-6">compressImagesSettled</span><span class="hl-1">(</span><span class="hl-2">files</span><span class="hl-1">); </span><span class="hl-8">// per-file ok | error, never rejects</span><br/><br/><span class="hl-8">// v1.6.0 — explicit resource management (TS 5.2+ with lib ESNext.Disposable)</span><br/><span class="hl-4">using</span><span class="hl-1"> </span><span class="hl-5">svc</span><span class="hl-1"> = </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-6">ImageCompression</span><span class="hl-1">();</span><br/><span class="hl-4">using</span><span class="hl-1"> </span><span class="hl-5">set</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-6">toPictureSet</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">);   </span><span class="hl-8">// revokes every object URL at scope exit</span><br/><br/><span class="hl-8">// v1.6.0 — animated images</span><br/><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">isAnimatedImage</span><span class="hl-1">, </span><span class="hl-2">isAnimatedImageBytes</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><span class="hl-0">if</span><span class="hl-1"> (</span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-6">isAnimatedImage</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">)) { </span><span class="hl-8">/* ... */</span><span class="hl-1"> }</span><br/><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">compress</span><span class="hl-1">(</span><span class="hl-2">gif</span><span class="hl-1">, { </span><span class="hl-2">animatedHandling:</span><span class="hl-1"> </span><span class="hl-3">&#39;passthrough&#39;</span><span class="hl-1"> }); </span><span class="hl-8">// or &#39;error&#39; | &#39;first-frame&#39; (default)</span><br/><br/><span class="hl-8">// v1.6.0 — Display P3 + JPEG background</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">out</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">compress</span><span class="hl-1">(</span><span class="hl-2">alphaPng</span><span class="hl-1">, {</span><br/><span class="hl-1">  </span><span class="hl-2">format:</span><span class="hl-1"> </span><span class="hl-3">&#39;image/jpeg&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">colorSpace:</span><span class="hl-1"> </span><span class="hl-3">&#39;display-p3&#39;</span><span class="hl-1">,   </span><span class="hl-8">// falls back to &#39;srgb&#39; where unsupported; read out.colorSpace</span><br/><span class="hl-1">  </span><span class="hl-2">backgroundColor:</span><span class="hl-1"> </span><span class="hl-3">&#39;#ffffff&#39;</span><span class="hl-1">, </span><span class="hl-8">// opaque formats only (JPEG); INVALID_OPTIONS when invalid</span><br/><span class="hl-1">});</span>
-</code><button type="button">Copy</button></pre>
-
-<blockquote>
-<p><strong><code>compressAll()</code> return type:</strong> with <code>continueOnError: true</code>, failed files
-appear as <code>null</code> in the returned array (same position as the input) — always
-null-check each element. With the default <code>continueOnError: false</code>, the batch
-rejects on the first failure, so a resolved array never contains <code>null</code>.</p>
-</blockquote>
-<h3 id="-streams" class="tsd-anchor-link"><code>compress$()</code> / <code>compressAll$()</code> streams<a href="#-streams" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<pre><code class="ts"><span class="hl-6">compress$</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, </span><span class="hl-2">options</span><span class="hl-1">, </span><span class="hl-2">svc</span><span class="hl-1">): </span><span class="hl-2">AsyncIterable</span><span class="hl-1">&lt;</span><span class="hl-2">CompressionProgress</span><span class="hl-1"> | </span><span class="hl-2">CompressionResult</span><span class="hl-1">&gt;</span><br/><span class="hl-6">compressAll$</span><span class="hl-1">(</span><span class="hl-2">files</span><span class="hl-1">, </span><span class="hl-2">options</span><span class="hl-1">, </span><span class="hl-2">maxConcurrent</span><span class="hl-1">, </span><span class="hl-2">svc</span><span class="hl-1">): </span><span class="hl-2">AsyncIterable</span><span class="hl-1">&lt;</span><span class="hl-2">BatchProgress</span><span class="hl-1"> | </span><span class="hl-2">CompressionResult</span><span class="hl-1">[]&gt;</span>
-</code><button type="button">Copy</button></pre>
-
-<h3 id="utilities" class="tsd-anchor-link">Utilities<a href="#utilities" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-2">detectCapabilities</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">readExifOrientation</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">extensionForMimeType</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">applyExifOrientation</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">applyRotation</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">resizeExact</span><span class="hl-1">,</span><br/><span class="hl-1">} </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span>
-</code><button type="button">Copy</button></pre>
-
-<h3 id="transform-helpers-low-level" class="tsd-anchor-link">Transform Helpers (low-level)<a href="#transform-helpers-low-level" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<p>For advanced use cases (e.g., custom compression pipelines), the rotate/resize helpers are exported:</p>
-<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">applyRotation</span><span class="hl-1">, </span><span class="hl-2">resizeExact</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-8">// Manual rotation (degrees CW) + optional mirror</span><br/><span class="hl-4">const</span><span class="hl-1"> { </span><span class="hl-5">bitmap</span><span class="hl-1">, </span><span class="hl-5">width</span><span class="hl-1">, </span><span class="hl-5">height</span><span class="hl-1"> } = </span><span class="hl-6">applyRotation</span><span class="hl-1">(</span><span class="hl-2">bitmap</span><span class="hl-1">, </span><span class="hl-7">90</span><span class="hl-1">, </span><span class="hl-3">&#39;horizontal&#39;</span><span class="hl-1">);</span><br/><br/><span class="hl-8">// Exact resize (width, height, keepAspectRatio)</span><br/><span class="hl-4">const</span><span class="hl-1"> { </span><span class="hl-5">bitmap</span><span class="hl-1">, </span><span class="hl-5">width</span><span class="hl-1">, </span><span class="hl-5">height</span><span class="hl-1"> } = </span><span class="hl-6">resizeExact</span><span class="hl-1">(</span><span class="hl-2">bitmap</span><span class="hl-1">, </span><span class="hl-7">800</span><span class="hl-1">);              </span><span class="hl-8">// width only</span><br/><span class="hl-4">const</span><span class="hl-1"> { </span><span class="hl-5">bitmap</span><span class="hl-1">, </span><span class="hl-5">width</span><span class="hl-1">, </span><span class="hl-5">height</span><span class="hl-1"> } = </span><span class="hl-6">resizeExact</span><span class="hl-1">(</span><span class="hl-2">bitmap</span><span class="hl-1">, </span><span class="hl-4">undefined</span><span class="hl-1">, </span><span class="hl-7">600</span><span class="hl-1">);    </span><span class="hl-8">// height only</span><br/><span class="hl-4">const</span><span class="hl-1"> { </span><span class="hl-5">bitmap</span><span class="hl-1">, </span><span class="hl-5">width</span><span class="hl-1">, </span><span class="hl-5">height</span><span class="hl-1"> } = </span><span class="hl-6">resizeExact</span><span class="hl-1">(</span><span class="hl-2">bitmap</span><span class="hl-1">, </span><span class="hl-7">200</span><span class="hl-1">, </span><span class="hl-7">200</span><span class="hl-1">, </span><span class="hl-4">true</span><span class="hl-1">);   </span><span class="hl-8">// fit-within</span>
-</code><button type="button">Copy</button></pre>
-
-<h3 id="options" class="tsd-anchor-link">Options<a href="#options" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<pre><code class="ts"><span class="hl-4">interface</span><span class="hl-1"> </span><span class="hl-10">CompressionOptions</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-8">/** Max width or height — fit-within-box resize (default 2048) */</span><br/><span class="hl-1">  </span><span class="hl-2">maxWidthOrHeight</span><span class="hl-1">?: </span><span class="hl-10">number</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** Exact target width (overrides maxWidthOrHeight). Height auto if height is omitted */</span><br/><span class="hl-1">  </span><span class="hl-2">width</span><span class="hl-1">?: </span><span class="hl-10">number</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** Exact target height (overrides maxWidthOrHeight). Width auto if width is omitted */</span><br/><span class="hl-1">  </span><span class="hl-2">height</span><span class="hl-1">?: </span><span class="hl-10">number</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** When both width+height are set: fit-within-box instead of stretching (default false) */</span><br/><span class="hl-1">  </span><span class="hl-2">keepAspectRatio</span><span class="hl-1">?: </span><span class="hl-10">boolean</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** Manual rotation in degrees CW: 0 | 90 | 180 | 270. Set 0 to disable EXIF auto-rotation */</span><br/><span class="hl-1">  </span><span class="hl-2">rotate</span><span class="hl-1">?: </span><span class="hl-7">0</span><span class="hl-1"> | </span><span class="hl-7">90</span><span class="hl-1"> | </span><span class="hl-7">180</span><span class="hl-1"> | </span><span class="hl-7">270</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** Mirror/flip after rotation: &#39;horizontal&#39; | &#39;vertical&#39; */</span><br/><span class="hl-1">  </span><span class="hl-2">mirror</span><span class="hl-1">?: </span><span class="hl-3">&#39;horizontal&#39;</span><span class="hl-1"> | </span><span class="hl-3">&#39;vertical&#39;</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/**</span><br/><span class="hl-8">   * </span><span class="hl-4">@deprecated</span><span class="hl-8"> No-op — re-encoding always discards EXIF/XMP/GPS, and this</span><br/><span class="hl-8">   * option is not read by the pipeline. Use `passThroughUnderBytes` to keep</span><br/><span class="hl-8">   * originals (and their metadata) untouched.</span><br/><span class="hl-8">   */</span><br/><span class="hl-1">  </span><span class="hl-2">stripExif</span><span class="hl-1">?: </span><span class="hl-10">boolean</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** JPEG/WebP/AVIF quality 0..1 (default 0.85) */</span><br/><span class="hl-1">  </span><span class="hl-2">quality</span><span class="hl-1">?: </span><span class="hl-10">number</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/**</span><br/><span class="hl-8">   * Target maximum output size in MB — re-encodes until the output fits.</span><br/><span class="hl-8">   * v1.1.0: **binary search** finds the highest quality that still fits</span><br/><span class="hl-8">   * the budget (instead of the old fixed quality ladder, which overshot</span><br/><span class="hl-8">   * and wasted quality), then a dimension ladder (down to 50%). Returns</span><br/><span class="hl-8">   * the best result that meets the target, or the smallest achievable.</span><br/><span class="hl-8">   * v1.4.0: read `result.targetMet` instead of parsing warnings, and set</span><br/><span class="hl-8">   * `targetSizeStrict` to keep shrinking past the default floors.</span><br/><span class="hl-8">   */</span><br/><span class="hl-1">  </span><span class="hl-2">maxSizeMB</span><span class="hl-1">?: </span><span class="hl-10">number</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/**</span><br/><span class="hl-8">   * v1.4.0: prioritise the size budget over image quality — keep shrinking</span><br/><span class="hl-8">   * past the default floors (quality 0.2, dimensions 50%) until the budget is</span><br/><span class="hl-8">   * met: quality down to `minQuality` (default 0.05), dimensions down to</span><br/><span class="hl-8">   * `minDimension` px (default 64). Resolution is preserved as long as</span><br/><span class="hl-8">   * possible: quality drops at the current size before dimensions shrink.</span><br/><span class="hl-8">   * Bounded to ≤64 ladder encodes. Default false.</span><br/><span class="hl-8">   *</span><br/><span class="hl-8">   * ```ts</span><br/><span class="hl-8">   * // &quot;must be under 1 MB, whatever it takes&quot;</span><br/><span class="hl-8">   * await svc.compress(file, { maxSizeMB: 1, targetSizeStrict: true });</span><br/><span class="hl-8">   * ```</span><br/><span class="hl-8">   */</span><br/><span class="hl-1">  </span><span class="hl-2">targetSizeStrict</span><span class="hl-1">?: </span><span class="hl-10">boolean</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** v1.4.0: lowest quality the maxSizeMB ladder may probe (default 0.2, or 0.05 with targetSizeStrict) */</span><br/><span class="hl-1">  </span><span class="hl-2">minQuality</span><span class="hl-1">?: </span><span class="hl-10">number</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** v1.4.0: dimension floor in px for strict mode (default 64; ignored without targetSizeStrict) */</span><br/><span class="hl-1">  </span><span class="hl-2">minDimension</span><span class="hl-1">?: </span><span class="hl-10">number</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/**</span><br/><span class="hl-8">   * v1.5.0: refuse inputs whose declared width × height exceeds this budget,</span><br/><span class="hl-8">   * before decoding anything. A 4 KB PNG can declare 100000×100000 pixels</span><br/><span class="hl-8">   * (~40 GB decoded); the dimensions come from the file header, so rejection</span><br/><span class="hl-8">   * costs one 64 KB read. Over budget → throws</span><br/><span class="hl-8">   * `CompressionError(&#39;FILE_TOO_LARGE&#39;)` (never a silent server fallback).</span><br/><span class="hl-8">   * Header parsing covers PNG/JPEG/GIF/WebP; AVIF/HEIC/BMP/TIFF are not</span><br/><span class="hl-8">   * pre-checked. Default: undefined (no limit).</span><br/><span class="hl-8">   */</span><br/><span class="hl-1">  </span><span class="hl-2">maxPixels</span><span class="hl-1">?: </span><span class="hl-10">number</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** Output format: &#39;image/jpeg&#39; | &#39;image/webp&#39; | &#39;image/png&#39; | &#39;image/avif&#39; (default &#39;image/jpeg&#39;) */</span><br/><span class="hl-1">  </span><span class="hl-2">format</span><span class="hl-1">?: </span><span class="hl-10">OutputFormat</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/**</span><br/><span class="hl-8">   * Post-resize sharpening strength 0..1 (default 0 = off). A light</span><br/><span class="hl-8">   * unsharp mask restores edge definition lost during downscaling.</span><br/><span class="hl-8">   *   0.2 subtle · 0.5 noticeable · 1 strong</span><br/><span class="hl-8">   * Runs on the main thread before encoding (canvas-only; ignored for</span><br/><span class="hl-8">   * lossless PNG). See the benchmark feature comparison for cost.</span><br/><span class="hl-8">   */</span><br/><span class="hl-1">  </span><span class="hl-2">sharpen</span><span class="hl-1">?: </span><span class="hl-10">number</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/**</span><br/><span class="hl-8">   * When the output format is WebP/AVIF, map `quality` up (+0.1, e.g.</span><br/><span class="hl-8">   * 0.85 → 0.95). On typical photos (WebP ~30% smaller than JPEG at</span><br/><span class="hl-8">   * equal quality) the boosted output lands near the JPEG-at-`quality`</span><br/><span class="hl-8">   * size while being visibly sharper. On low-detail content (flat</span><br/><span class="hl-8">   * graphics, screenshots) the WebP advantage shrinks and the output</span><br/><span class="hl-8">   * can grow 1.5-2× — measure with your own content. Default false.</span><br/><span class="hl-8">   */</span><br/><span class="hl-1">  </span><span class="hl-2">qualityBoost</span><span class="hl-1">?: </span><span class="hl-10">boolean</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** Force server-side processing (skip client compression) */</span><br/><span class="hl-1">  </span><span class="hl-2">forceServer</span><span class="hl-1">?: </span><span class="hl-10">boolean</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** Force a specific path: &#39;webcodecs-worker&#39; | &#39;offscreen-worker&#39; | &#39;canvas-main&#39; | &#39;server-fallback&#39; */</span><br/><span class="hl-1">  </span><span class="hl-2">forcePath</span><span class="hl-1">?: </span><span class="hl-10">CompressionPath</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** Skip compression if file is small + already in target format */</span><br/><span class="hl-1">  </span><span class="hl-2">passThroughUnderBytes</span><span class="hl-1">?: </span><span class="hl-10">number</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** AbortSignal for cancellation */</span><br/><span class="hl-1">  </span><span class="hl-2">signal</span><span class="hl-1">?: </span><span class="hl-10">AbortSignal</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** Progress callback; batch APIs pass the file index as the 2nd argument (v1.6.0) */</span><br/><span class="hl-1">  </span><span class="hl-6">onProgress</span><span class="hl-1">?: (</span><span class="hl-2">progress</span><span class="hl-1">: </span><span class="hl-10">CompressionProgress</span><span class="hl-1">, </span><span class="hl-2">index</span><span class="hl-1">?: </span><span class="hl-10">number</span><span class="hl-1">) </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-10">void</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** Canvas color space (v1.6.0): &#39;srgb&#39; (default) | &#39;display-p3&#39; (opt-in, falls back to srgb) */</span><br/><span class="hl-1">  </span><span class="hl-2">colorSpace</span><span class="hl-1">?: </span><span class="hl-10">ColorSpace</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** CSS background color for opaque output formats — JPEG only (v1.6.0). Invalid → INVALID_OPTIONS */</span><br/><span class="hl-1">  </span><span class="hl-2">backgroundColor</span><span class="hl-1">?: </span><span class="hl-10">string</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-8">/** Animated images (v1.6.0): &#39;first-frame&#39; (default) | &#39;passthrough&#39; | &#39;error&#39; */</span><br/><span class="hl-1">  </span><span class="hl-2">animatedHandling</span><span class="hl-1">?: </span><span class="hl-10">AnimatedHandling</span><span class="hl-1">;</span><br/><span class="hl-1">}</span>
-</code><button type="button">Copy</button></pre>
-
-<h3 id="types" class="tsd-anchor-link">Types<a href="#types" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> </span><span class="hl-0">type</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-2">CompressionOptions</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">CompressionResult</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">CompressionProgress</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">CompressionError</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">DeviceCapabilities</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">CompressionPath</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">OutputFormat</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">DeviceTier</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">BatchItemResult</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">AnimatedHandling</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">ColorSpace</span><span class="hl-1">,</span><br/><span class="hl-1">} </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span>
-</code><button type="button">Copy</button></pre>
-
-<h2 id="🆚-vs" class="tsd-anchor-link">🆚 vs <code>browser-image-compression</code><a href="#🆚-vs" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p>The most popular browser compression lib (~6M downloads/month). Here's how
-<code>@gkzlabs/image-compression</code> compares:</p>
 <table>
 <thead>
 <tr>
-<th>Capability</th>
-<th><strong>@gkzlabs/image-compression</strong></th>
-<th>browser-image-compression</th>
+<th></th>
+<th></th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Runtime dependencies</td>
-<td><strong>0</strong> (self-contained RPC + Worker)</td>
-<td>1 (<code>uzip</code>)</td>
+<td><strong>Size</strong></td>
+<td>Main bundle 15.5 kB brotlied, Worker 5.2 kB, zero runtime dependencies</td>
 </tr>
 <tr>
-<td>Worker encode path</td>
-<td><strong>WebCodecs + OffscreenCanvas</strong> (hardware-accelerated)</td>
-<td>Canvas2D</td>
+<td><strong>Speed</strong></td>
+<td>WebCodecs decode and encode inside a tier-sized Web Worker pool with surface caching and Transferable buffers — no main-thread jank</td>
 </tr>
 <tr>
-<td>Output formats</td>
-<td><strong>JPEG / WebP / PNG / AVIF</strong> (auto-fallback if encoder unsupported)</td>
-<td>JPEG / WebP / PNG</td>
+<td><strong>Predictable size</strong></td>
+<td><code>maxSizeMB</code> uses log-linear quality search followed by a dimension ladder until the output fits; <code>targetSizeStrict</code> continues until the budget is met. Outcome is machine-readable (<code>targetMet</code>, <code>outputQuality</code>, <code>outputScale</code>)</td>
 </tr>
 <tr>
-<td>Target file size (<code>maxSizeMB</code>)</td>
-<td>✅ quality + dimension ladder</td>
-<td>✅ quality iteration only</td>
+<td><strong>Formats</strong></td>
+<td>AVIF / WebP / JPEG / PNG output with automatic fallback when the browser cannot encode; HEIC decode (native <code>ImageDecoder</code>, optional <code>heic2any</code>)</td>
 </tr>
 <tr>
-<td>HEIC decode</td>
-<td>✅ native ImageDecoder + WASM fallback</td>
-<td>❌ no</td>
+<td><strong>Safety</strong></td>
+<td>Decompression-bomb guard (<code>maxPixels</code>, header-only), <code>AbortSignal</code> cancellation (in-flight and queued), stable <code>CompressionError</code> codes, animated-image handling</td>
 </tr>
 <tr>
-<td>Transforms (rotate/mirror/exact size)</td>
-<td>✅ main-thread, Chrome-149-safe</td>
-<td>partial (EXIF only)</td>
+<td><strong>API</strong></td>
+<td>Promise class and native <code>AsyncIterable</code> streams, bounded batch concurrency, <code>compressAllSettled</code>, stateless helpers, <code>using</code> disposal, responsive <code>&lt;picture&gt;</code> helper</td>
 </tr>
 <tr>
-<td>Streaming API</td>
-<td>✅ <code>AsyncIterable</code> (no RxJS)</td>
-<td>❌ callback only</td>
+<td><strong>Image controls</strong></td>
+<td>Multi-step downscale, <code>sharpen</code>, <code>qualityBoost</code>, Display P3 opt-in, JPEG <code>backgroundColor</code>, EXIF auto-rotation, manual rotate, mirror, exact resize</td>
 </tr>
 <tr>
-<td>Cancellation</td>
-<td>✅ <code>AbortSignal</code></td>
-<td>✅</td>
-</tr>
-<tr>
-<td>Batch with bounded concurrency</td>
-<td>✅ <code>compressAll()</code> (anti-OOM)</td>
-<td>❌ manual loop</td>
-</tr>
-<tr>
-<td>Bundle (main, brotlied)</td>
-<td><strong>~14 KB</strong></td>
-<td>~30 KB+</td>
-</tr>
-<tr>
-<td>Framework examples</td>
-<td>5 (Angular/React/Vue/Svelte/Vanilla)</td>
-<td>docs only</td>
+<td><strong>Runtime</strong></td>
+<td>Works with any framework — Angular, React, Vue, Svelte, vanilla JS. No RxJS or framework dependency</td>
 </tr>
 </tbody>
 </table>
-<p><strong>TL;DR</strong> — same core job, but ours is smaller, zero-dependency, encodes AVIF,
-decodes HEIC, exposes a streaming API, and runs the resize/encode on WebCodecs
-when available. If you only need a simple JPEG shrink, either works; if you
-need format conversion, HEIC support, or hard size guarantees, this library
-fits better.</p>
-<h2 id="🎯-which-output-format-should-i-use" class="tsd-anchor-link">🎯 Which output format should I use?<a href="#🎯-which-output-format-should-i-use" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h2 id="installation" class="tsd-anchor-link">Installation<a href="#installation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<pre><code class="bash"><span class="hl-6">npm</span><span class="hl-1"> </span><span class="hl-3">install</span><span class="hl-1"> </span><span class="hl-3">@gkzlabs/image-compression</span>
+</code><button type="button">Copy</button></pre>
+
+<p>Or from GitHub:</p>
+<pre><code class="bash"><span class="hl-6">npm</span><span class="hl-1"> </span><span class="hl-3">install</span><span class="hl-1"> </span><span class="hl-3">git+ssh://git@github.com/gkzlabs/image-compression.git</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="production-notes" class="tsd-anchor-link">Production notes<a href="#production-notes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Vite / Webpack 5</strong></td>
+<td>No configuration. The bundler emits the worker as a separate chunk.</td>
+</tr>
+<tr>
+<td><strong>Angular CLI</strong></td>
+<td>Copy <code>dist/worker.js</code> into your assets (or set <code>window.__IC_WORKER_URL</code>). See <a href="https://github.com/gkzlabs/image-compression/blob/main/docs/BROWSER_COMPAT.md#worker-resolution-per-bundler-verified">Bundler compatibility</a>.</td>
+</tr>
+<tr>
+<td><strong>Rollup / esbuild (plain)</strong></td>
+<td>Set <code>window.__IC_WORKER_URL</code> to a hosted copy of <code>dist/worker.js</code>. A worker that fails to load falls back to <code>canvas-main</code>; it never hangs.</td>
+</tr>
+<tr>
+<td><strong>SSR (Next.js, Nuxt, SvelteKit)</strong></td>
+<td>Importing the package is side-effect free. Call <code>compress()</code> in the browser only (event handler, effect, or client-only dynamic import).</td>
+</tr>
+<tr>
+<td><strong>CSP</strong></td>
+<td>The worker is same-origin — never a <code>blob:</code> or <code>eval</code> URL. Allow <code>worker-src 'self'</code>. HEIC decoding through <code>heic2any</code> is WASM and needs <code>'wasm-unsafe-eval'</code> (heic2any 0.0.4's glue also calls <code>new Function</code>, so it needs <code>'unsafe-eval'</code> too); native HEIC decode needs nothing.</td>
+</tr>
+<tr>
+<td><strong>Node</strong></td>
+<td>Node ≥ 18 is needed for tooling only. Image processing runs in the browser.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="quick-start" class="tsd-anchor-link">Quick start<a href="#quick-start" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h3 id="basic-compression" class="tsd-anchor-link">Basic compression<a href="#basic-compression" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">ImageCompression</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">svc</span><span class="hl-1"> = </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-6">ImageCompression</span><span class="hl-1">();</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">result</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">compress</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, { </span><span class="hl-2">quality:</span><span class="hl-1"> </span><span class="hl-7">0.85</span><span class="hl-1">, </span><span class="hl-2">maxWidthOrHeight:</span><span class="hl-1"> </span><span class="hl-7">2048</span><span class="hl-1"> });</span><br/><br/><span class="hl-2">console</span><span class="hl-1">.</span><span class="hl-6">log</span><span class="hl-1">(</span><span class="hl-2">result</span><span class="hl-1">.</span><span class="hl-2">file</span><span class="hl-1">.</span><span class="hl-2">name</span><span class="hl-1">);       </span><span class="hl-8">// &quot;photo.jpg&quot;</span><br/><span class="hl-2">console</span><span class="hl-1">.</span><span class="hl-6">log</span><span class="hl-1">(</span><span class="hl-2">result</span><span class="hl-1">.</span><span class="hl-2">compressedSize</span><span class="hl-1">);  </span><span class="hl-8">// bytes</span><br/><span class="hl-2">console</span><span class="hl-1">.</span><span class="hl-6">log</span><span class="hl-1">(</span><span class="hl-2">result</span><span class="hl-1">.</span><span class="hl-2">path</span><span class="hl-1">);            </span><span class="hl-8">// &quot;webcodecs-worker&quot; | &quot;offscreen-worker&quot; | &quot;canvas-main&quot; | &quot;server-fallback&quot;</span><br/><br/><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">dispose</span><span class="hl-1">(); </span><span class="hl-8">// terminate idle and active workers</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="enforce-a-size-budget" class="tsd-anchor-link">Enforce a size budget<a href="#enforce-a-size-budget" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-8">// ≤ 1 MB, highest quality that fits</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">out</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">compress</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, { </span><span class="hl-2">maxSizeMB:</span><span class="hl-1"> </span><span class="hl-7">1</span><span class="hl-1"> });</span><br/><span class="hl-0">if</span><span class="hl-1"> (!</span><span class="hl-2">out</span><span class="hl-1">.</span><span class="hl-2">targetMet</span><span class="hl-1">) </span><span class="hl-2">console</span><span class="hl-1">.</span><span class="hl-6">warn</span><span class="hl-1">(</span><span class="hl-3">&#39;budget not met — smallest achievable returned&#39;</span><span class="hl-1">);</span><br/><br/><span class="hl-8">// ≤ 1 MB, whatever it takes</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">strict</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">compress</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, { </span><span class="hl-2">maxSizeMB:</span><span class="hl-1"> </span><span class="hl-7">1</span><span class="hl-1">, </span><span class="hl-2">targetSizeStrict:</span><span class="hl-1"> </span><span class="hl-4">true</span><span class="hl-1"> });</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="streaming-progress" class="tsd-anchor-link">Streaming progress<a href="#streaming-progress" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">compress$</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-0">for</span><span class="hl-1"> </span><span class="hl-0">await</span><span class="hl-1"> (</span><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">evt</span><span class="hl-1"> </span><span class="hl-4">of</span><span class="hl-1"> </span><span class="hl-6">compress$</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, { </span><span class="hl-2">quality:</span><span class="hl-1"> </span><span class="hl-7">0.85</span><span class="hl-1"> }, </span><span class="hl-2">svc</span><span class="hl-1">)) {</span><br/><span class="hl-1">  </span><span class="hl-0">if</span><span class="hl-1"> (</span><span class="hl-3">&#39;percent&#39;</span><span class="hl-1"> </span><span class="hl-4">in</span><span class="hl-1"> </span><span class="hl-2">evt</span><span class="hl-1">) {</span><br/><span class="hl-1">    </span><span class="hl-2">console</span><span class="hl-1">.</span><span class="hl-6">log</span><span class="hl-1">(</span><span class="hl-3">`[</span><span class="hl-4">${</span><span class="hl-2">evt</span><span class="hl-9">.</span><span class="hl-2">percent</span><span class="hl-4">}</span><span class="hl-3">%] </span><span class="hl-4">${</span><span class="hl-2">evt</span><span class="hl-9">.</span><span class="hl-2">stage</span><span class="hl-4">}</span><span class="hl-3">`</span><span class="hl-1">);</span><br/><span class="hl-1">  } </span><span class="hl-0">else</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-2">console</span><span class="hl-1">.</span><span class="hl-6">log</span><span class="hl-1">(</span><span class="hl-3">&#39;Done:&#39;</span><span class="hl-1">, </span><span class="hl-2">evt</span><span class="hl-1">.</span><span class="hl-2">file</span><span class="hl-1">.</span><span class="hl-2">name</span><span class="hl-1">);</span><br/><span class="hl-1">  }</span><br/><span class="hl-1">}</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="batch" class="tsd-anchor-link">Batch<a href="#batch" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-8">// Uses the tier-sized WorkerPool (lazy-spawned, capped, auto-shrinking)</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">results</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">compressAll</span><span class="hl-1">(</span><span class="hl-2">files</span><span class="hl-1">, { </span><span class="hl-2">maxSizeMB:</span><span class="hl-1"> </span><span class="hl-7">2</span><span class="hl-1">, </span><span class="hl-2">maxConcurrency:</span><span class="hl-1"> </span><span class="hl-7">4</span><span class="hl-1"> });</span><br/><br/><span class="hl-8">// Per-file results, never rejects</span><br/><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">compressImagesSettled</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">settled</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-6">compressImagesSettled</span><span class="hl-1">(</span><span class="hl-2">files</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<h2 id="recipes" class="tsd-anchor-link">Recipes<a href="#recipes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h3 id="stateless-helpers-shared-service-idle-workers-shrink-back-to-0" class="tsd-anchor-link">Stateless helpers (shared service, idle workers shrink back to 0)<a href="#stateless-helpers-shared-service-idle-workers-shrink-back-to-0" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">compressImage</span><span class="hl-1">, </span><span class="hl-2">disposeSharedCompression</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">result</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-6">compressImage</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, { </span><span class="hl-2">quality:</span><span class="hl-1"> </span><span class="hl-7">0.85</span><span class="hl-1"> });</span><br/><span class="hl-6">disposeSharedCompression</span><span class="hl-1">(); </span><span class="hl-8">// optional</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="explicit-resource-management-typescript-52-" class="tsd-anchor-link">Explicit resource management (TypeScript 5.2+, <code>lib: ESNext.Disposable</code>)<a href="#explicit-resource-management-typescript-52-" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-4">using</span><span class="hl-1"> </span><span class="hl-5">svc</span><span class="hl-1"> = </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-6">ImageCompression</span><span class="hl-1">();</span><br/><span class="hl-4">using</span><span class="hl-1"> </span><span class="hl-5">set</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-6">toPictureSet</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">); </span><span class="hl-8">// revokes every object URL at scope exit</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="responsive-in-one-call" class="tsd-anchor-link">Responsive <code>&lt;picture&gt;</code> in one call<a href="#responsive-in-one-call" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">toPictureSet</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">set</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-6">toPictureSet</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">);</span><br/><span class="hl-8">// set.html     → &lt;picture&gt; markup · set.fallback → JPEG/PNG last resort</span><br/><span class="hl-8">// set.sources  → [{ type, url, bytes, width, height }] (best supported first)</span><br/><span class="hl-2">document</span><span class="hl-1">.</span><span class="hl-2">body</span><span class="hl-1">.</span><span class="hl-6">insertAdjacentHTML</span><span class="hl-1">(</span><span class="hl-3">&#39;beforeend&#39;</span><span class="hl-1">, </span><span class="hl-2">set</span><span class="hl-1">.</span><span class="hl-2">html</span><span class="hl-1">);</span><br/><span class="hl-8">// when the markup is torn down:</span><br/><span class="hl-2">set</span><span class="hl-1">.</span><span class="hl-6">revoke</span><span class="hl-1">(); </span><span class="hl-8">// revokes every object URL (idempotent)</span>
+</code><button type="button">Copy</button></pre>
+
+<p>Formats the browser cannot encode are skipped, never advertised.</p>
+<h3 id="animated-images" class="tsd-anchor-link">Animated images<a href="#animated-images" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">isAnimatedImage</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-0">if</span><span class="hl-1"> (</span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-6">isAnimatedImage</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">)) {</span><br/><span class="hl-1">  </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">compress</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, { </span><span class="hl-2">animatedHandling:</span><span class="hl-1"> </span><span class="hl-3">&#39;passthrough&#39;</span><span class="hl-1"> }); </span><span class="hl-8">// or &#39;error&#39; | &#39;first-frame&#39; (default)</span><br/><span class="hl-1">}</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="display-p3-and-jpeg-background" class="tsd-anchor-link">Display P3 and JPEG background<a href="#display-p3-and-jpeg-background" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">out</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">compress</span><span class="hl-1">(</span><span class="hl-2">alphaPng</span><span class="hl-1">, {</span><br/><span class="hl-1">  </span><span class="hl-2">format:</span><span class="hl-1"> </span><span class="hl-3">&#39;image/jpeg&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">colorSpace:</span><span class="hl-1"> </span><span class="hl-3">&#39;display-p3&#39;</span><span class="hl-1">,    </span><span class="hl-8">// falls back to &#39;srgb&#39;; read out.colorSpace</span><br/><span class="hl-1">  </span><span class="hl-2">backgroundColor:</span><span class="hl-1"> </span><span class="hl-3">&#39;#ffffff&#39;</span><span class="hl-1">,  </span><span class="hl-8">// opaque formats only; invalid → INVALID_OPTIONS</span><br/><span class="hl-1">});</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="angular" class="tsd-anchor-link">Angular<a href="#angular" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Use <code>@gkzlabs/image-compression</code> directly — there is no separate wrapper package. Run <code>compress()</code> from a component method, an <code>effect</code>, or an async pipe; the service is zoneless-friendly (worker results resolve as plain promises).</p>
+<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">Component</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@angular/core&#39;</span><span class="hl-1">;</span><br/><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">ImageCompression</span><span class="hl-1">, </span><span class="hl-0">type</span><span class="hl-1"> </span><span class="hl-2">CompressionResult</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-1">@</span><span class="hl-6">Component</span><span class="hl-1">({ </span><span class="hl-2">selector:</span><span class="hl-1"> </span><span class="hl-3">&#39;app-upload&#39;</span><span class="hl-1">, </span><span class="hl-2">template:</span><span class="hl-1"> </span><span class="hl-3">&#39;&lt;input type=&quot;file&quot; (change)=&quot;onFile($event)&quot;&gt;&#39;</span><span class="hl-1"> })</span><br/><span class="hl-0">export</span><span class="hl-1"> </span><span class="hl-4">class</span><span class="hl-1"> </span><span class="hl-10">UploadComponent</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-4">private</span><span class="hl-1"> </span><span class="hl-2">svc</span><span class="hl-1"> = </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-6">ImageCompression</span><span class="hl-1">();</span><br/><br/><span class="hl-1">  </span><span class="hl-4">async</span><span class="hl-1"> </span><span class="hl-6">onFile</span><span class="hl-1">(</span><span class="hl-2">event</span><span class="hl-1">: </span><span class="hl-10">Event</span><span class="hl-1">): </span><span class="hl-10">Promise</span><span class="hl-1">&lt;</span><span class="hl-10">CompressionResult</span><span class="hl-1">&gt; {</span><br/><span class="hl-1">    </span><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">file</span><span class="hl-1"> = (</span><span class="hl-2">event</span><span class="hl-1">.</span><span class="hl-2">target</span><span class="hl-1"> </span><span class="hl-0">as</span><span class="hl-1"> </span><span class="hl-10">HTMLInputElement</span><span class="hl-1">).</span><span class="hl-2">files</span><span class="hl-1">![</span><span class="hl-7">0</span><span class="hl-1">];</span><br/><span class="hl-1">    </span><span class="hl-0">return</span><span class="hl-1"> </span><span class="hl-4">this</span><span class="hl-1">.</span><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">compress</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, { </span><span class="hl-2">quality:</span><span class="hl-1"> </span><span class="hl-7">0.85</span><span class="hl-1"> });</span><br/><span class="hl-1">  }</span><br/><span class="hl-1">}</span>
+</code><button type="button">Copy</button></pre>
+
+<p>A full Angular 22 example lives in <a href="https://github.com/gkzlabs/image-compression/tree/main/examples/angular/"><code>examples/angular/</code></a>.</p>
+<h3 id="cancel-an-in-flight-or-queued-compression" class="tsd-anchor-link">Cancel an in-flight or queued compression<a href="#cancel-an-in-flight-or-queued-compression" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">controller</span><span class="hl-1"> = </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-6">AbortController</span><span class="hl-1">();</span><br/><span class="hl-2">svc</span><span class="hl-1">.</span><span class="hl-6">compress</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, { </span><span class="hl-2">signal:</span><span class="hl-1"> </span><span class="hl-2">controller</span><span class="hl-1">.</span><span class="hl-2">signal</span><span class="hl-1"> }).</span><span class="hl-6">catch</span><span class="hl-1">(</span><span class="hl-2">err</span><span class="hl-1"> </span><span class="hl-4">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-0">if</span><span class="hl-1"> (</span><span class="hl-2">err</span><span class="hl-1">.</span><span class="hl-2">code</span><span class="hl-1"> === </span><span class="hl-3">&#39;ABORTED&#39;</span><span class="hl-1">) { </span><span class="hl-8">/* cancelled */</span><span class="hl-1"> }</span><br/><span class="hl-1">});</span><br/><span class="hl-2">controller</span><span class="hl-1">.</span><span class="hl-6">abort</span><span class="hl-1">();</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="pre-flight-dimension-check-no-decode" class="tsd-anchor-link">Pre-flight dimension check (no decode)<a href="#pre-flight-dimension-check-no-decode" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">readImageDimensions</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-8">// synchronous, header-only. Accepts the first 64 KB or the whole file.</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">dims</span><span class="hl-1"> = </span><span class="hl-6">readImageDimensions</span><span class="hl-1">(</span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-6">Uint8Array</span><span class="hl-1">(</span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">file</span><span class="hl-1">.</span><span class="hl-6">arrayBuffer</span><span class="hl-1">()));</span><br/><span class="hl-0">if</span><span class="hl-1"> (</span><span class="hl-2">dims</span><span class="hl-1"> &amp;&amp; </span><span class="hl-2">dims</span><span class="hl-1">.</span><span class="hl-2">width</span><span class="hl-1"> * </span><span class="hl-2">dims</span><span class="hl-1">.</span><span class="hl-2">height</span><span class="hl-1"> &gt; </span><span class="hl-7">50_000_000</span><span class="hl-1">) {</span><br/><span class="hl-1">  </span><span class="hl-0">throw</span><span class="hl-1"> </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-6">Error</span><span class="hl-1">(</span><span class="hl-3">&#39;image too large to decode safely&#39;</span><span class="hl-1">);</span><br/><span class="hl-1">}</span>
+</code><button type="button">Copy</button></pre>
+
+<h2 id="api" class="tsd-anchor-link">API<a href="#api" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h3 id="class" class="tsd-anchor-link"><code>ImageCompression</code> class<a href="#class" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-6">ImageCompression</span><span class="hl-1">(</span><span class="hl-2">config</span><span class="hl-1">?: {</span><br/><span class="hl-1">  maxWorkers?</span><span class="hl-2">:</span><span class="hl-1"> </span><span class="hl-2">number</span><span class="hl-1">;          </span><span class="hl-8">// override pool cap (default: tier-based, max 4)</span><br/><span class="hl-1">  </span><span class="hl-2">workerIdleTimeoutMs</span><span class="hl-1">?: </span><span class="hl-2">number</span><span class="hl-1">; </span><span class="hl-8">// terminate idle workers after ms (default: 10s–30s by tier)</span><br/><span class="hl-1">});</span>
+</code><button type="button">Copy</button></pre>
+
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Returns</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>compress(file, options?)</code></td>
+<td><code>Promise&lt;CompressionResult&gt;</code></td>
+<td><code>file: File | Blob</code></td>
+</tr>
+<tr>
+<td><code>compressAll(files, options?, maxConcurrent?)</code></td>
+<td><code>Promise&lt;(CompressionResult | null)[]&gt;</code></td>
+<td><code>null</code> entries only with <code>continueOnError: true</code></td>
+</tr>
+<tr>
+<td><code>compressAllSettled(files, options?)</code></td>
+<td><code>Promise&lt;BatchItemResult[]&gt;</code></td>
+<td>Per-file <code>ok | error</code>, never rejects</td>
+</tr>
+<tr>
+<td><code>getCapabilities()</code></td>
+<td><code>Promise&lt;DeviceCapabilities&gt;</code></td>
+<td>Lazy, cached across instances</td>
+</tr>
+<tr>
+<td><code>terminate()</code> / <code>dispose()</code></td>
+<td><code>void</code></td>
+<td>Stops all pooled Web Workers (in-flight calls reject <code>ABORTED</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>With <code>continueOnError: true</code>, failed files appear as <code>null</code> at their original index. With the default (<code>false</code>), the batch rejects on the first failure, so a resolved array never contains <code>null</code>.</p>
+<h3 id="streams" class="tsd-anchor-link">Streams<a href="#streams" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-6">compress$</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, </span><span class="hl-2">options</span><span class="hl-1">, </span><span class="hl-2">svc</span><span class="hl-1">): </span><span class="hl-2">AsyncIterable</span><span class="hl-1">&lt;</span><span class="hl-2">CompressionProgress</span><span class="hl-1"> | </span><span class="hl-2">CompressionResult</span><span class="hl-1">&gt;</span><br/><span class="hl-6">compressAll$</span><span class="hl-1">(</span><span class="hl-2">files</span><span class="hl-1">, </span><span class="hl-2">options</span><span class="hl-1">, </span><span class="hl-2">maxConcurrency</span><span class="hl-1">, </span><span class="hl-2">svc</span><span class="hl-1">): </span><span class="hl-2">AsyncIterable</span><span class="hl-1">&lt;</span><span class="hl-2">BatchProgress</span><span class="hl-1"> | </span><span class="hl-2">CompressionResult</span><span class="hl-1">[]&gt;</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="stateless-helpers" class="tsd-anchor-link">Stateless helpers<a href="#stateless-helpers" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-6">compressImage</span><span class="hl-1">(</span><span class="hl-2">file</span><span class="hl-1">, </span><span class="hl-2">options</span><span class="hl-1">?)             </span><span class="hl-8">// Promise&lt;CompressionResult&gt;</span><br/><span class="hl-6">compressImagesSettled</span><span class="hl-1">(</span><span class="hl-2">files</span><span class="hl-1">, </span><span class="hl-2">options</span><span class="hl-1">?)    </span><span class="hl-8">// Promise&lt;BatchItemResult[]&gt;</span><br/><span class="hl-6">disposeSharedCompression</span><span class="hl-1">()                </span><span class="hl-8">// void</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="utilities" class="tsd-anchor-link">Utilities<a href="#utilities" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-2">detectCapabilities</span><span class="hl-1">, </span><span class="hl-2">calculateTier</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">readExifOrientation</span><span class="hl-1">, </span><span class="hl-2">readImageDimensions</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">extensionForMimeType</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">isAnimatedImage</span><span class="hl-1">, </span><span class="hl-2">isAnimatedImageBytes</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">isCompressionResult</span><span class="hl-1">, </span><span class="hl-2">isBatchResult</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">toPictureSet</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-8">// low-level transform helpers</span><br/><span class="hl-1">  </span><span class="hl-2">applyExifOrientation</span><span class="hl-1">, </span><span class="hl-2">applyRotation</span><span class="hl-1">, </span><span class="hl-2">resizeExact</span><span class="hl-1">, </span><span class="hl-2">applyTransforms</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">canEncodeFormat</span><span class="hl-1">, </span><span class="hl-2">resolveEncodeFormat</span><span class="hl-1">,</span><br/><span class="hl-1">} </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span>
+</code><button type="button">Copy</button></pre>
+
+<p>Low-level transform helpers for custom pipelines:</p>
+<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">applyRotation</span><span class="hl-1">, </span><span class="hl-2">resizeExact</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-4">const</span><span class="hl-1"> { </span><span class="hl-5">bitmap</span><span class="hl-1">, </span><span class="hl-5">width</span><span class="hl-1">, </span><span class="hl-5">height</span><span class="hl-1"> } = </span><span class="hl-6">applyRotation</span><span class="hl-1">(</span><span class="hl-2">bitmap</span><span class="hl-1">, </span><span class="hl-7">90</span><span class="hl-1">, </span><span class="hl-3">&#39;horizontal&#39;</span><span class="hl-1">);</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">fit</span><span class="hl-1"> = </span><span class="hl-6">resizeExact</span><span class="hl-1">(</span><span class="hl-2">bitmap</span><span class="hl-1">, </span><span class="hl-7">800</span><span class="hl-1">);              </span><span class="hl-8">// width only</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">fit2</span><span class="hl-1"> = </span><span class="hl-6">resizeExact</span><span class="hl-1">(</span><span class="hl-2">bitmap</span><span class="hl-1">, </span><span class="hl-4">undefined</span><span class="hl-1">, </span><span class="hl-7">600</span><span class="hl-1">);  </span><span class="hl-8">// height only</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">box</span><span class="hl-1"> = </span><span class="hl-6">resizeExact</span><span class="hl-1">(</span><span class="hl-2">bitmap</span><span class="hl-1">, </span><span class="hl-7">200</span><span class="hl-1">, </span><span class="hl-7">200</span><span class="hl-1">, </span><span class="hl-4">true</span><span class="hl-1">);   </span><span class="hl-8">// fit-within</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="types-and-error-class" class="tsd-anchor-link">Types and error class<a href="#types-and-error-class" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> </span><span class="hl-0">type</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-2">ImageCompressionConfig</span><span class="hl-1">, </span><span class="hl-2">CompressionOptions</span><span class="hl-1">, </span><span class="hl-2">CompressionResult</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">CompressionProgress</span><span class="hl-1">, </span><span class="hl-2">CompressionErrorCode</span><span class="hl-1">, </span><span class="hl-2">DeviceCapabilities</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">CompressionPath</span><span class="hl-1">, </span><span class="hl-2">OutputFormat</span><span class="hl-1">, </span><span class="hl-2">DeviceTier</span><span class="hl-1">, </span><span class="hl-2">BatchItemResult</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">AnimatedHandling</span><span class="hl-1">, </span><span class="hl-2">ColorSpace</span><span class="hl-1">,</span><br/><span class="hl-1">} </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span><br/><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">CompressionError</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@gkzlabs/image-compression&#39;</span><span class="hl-1">;</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="transform-order" class="tsd-anchor-link">Transform order<a href="#transform-order" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<pre><code><span class="hl-7">1.</span><span class="hl-1"> </span><span class="hl-5">EXIF</span><span class="hl-1"> </span><span class="hl-2">auto</span><span class="hl-1">-</span><span class="hl-6">rotation</span><span class="hl-1">   (</span><span class="hl-2">unless</span><span class="hl-1"> </span><span class="hl-2">rotate</span><span class="hl-1"> </span><span class="hl-2">is</span><span class="hl-1"> </span><span class="hl-2">explicitly</span><span class="hl-1"> </span><span class="hl-2">set</span><span class="hl-1">)</span><br/><span class="hl-7">2.</span><span class="hl-1"> </span><span class="hl-2">Manual</span><span class="hl-1"> </span><span class="hl-6">rotate</span><span class="hl-1">        (</span><span class="hl-2">rotate</span><span class="hl-1">: </span><span class="hl-7">90</span><span class="hl-1"> | </span><span class="hl-7">180</span><span class="hl-1"> | </span><span class="hl-7">270</span><span class="hl-1">)</span><br/><span class="hl-7">3.</span><span class="hl-1"> </span><span class="hl-6">Mirror</span><span class="hl-1">               (</span><span class="hl-2">mirror</span><span class="hl-1">: </span><span class="hl-3">&#39;horizontal&#39;</span><span class="hl-1"> | </span><span class="hl-3">&#39;vertical&#39;</span><span class="hl-1">)</span><br/><span class="hl-7">4.</span><span class="hl-1"> </span><span class="hl-6">Resize</span><span class="hl-1">               (</span><span class="hl-2">width</span><span class="hl-1"> / </span><span class="hl-2">height</span><span class="hl-1"> / </span><span class="hl-2">maxWidthOrHeight</span><span class="hl-1">, </span><span class="hl-2">multi</span><span class="hl-1">-</span><span class="hl-2">step</span><span class="hl-1"> </span><span class="hl-2">halving</span><span class="hl-1">)</span><br/><span class="hl-7">5.</span><span class="hl-1"> </span><span class="hl-2">Sharpen</span><span class="hl-1"> + </span><span class="hl-6">background</span><span class="hl-1"> (</span><span class="hl-2">optional</span><span class="hl-1">)</span><br/><span class="hl-7">6.</span><span class="hl-1"> </span><span class="hl-6">Encode</span><span class="hl-1">               (</span><span class="hl-2">WebP</span><span class="hl-1"> | </span><span class="hl-5">JPEG</span><span class="hl-1"> | </span><span class="hl-5">PNG</span><span class="hl-1"> | </span><span class="hl-5">AVIF</span><span class="hl-1">)</span>
+</code><button>Copy</button></pre>
+
+<h2 id="options" class="tsd-anchor-link">Options<a href="#options" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>compress(file, options)</code> accepts:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>maxWidthOrHeight</code></td>
+<td><code>number</code></td>
+<td>— (no limit)</td>
+<td>Fit-within-box resize (longest edge). Omit or set <code>≤ 0</code> to keep original dimensions</td>
+</tr>
+<tr>
+<td><code>width</code> / <code>height</code></td>
+<td><code>number</code></td>
+<td>—</td>
+<td>Exact target size; overrides <code>maxWidthOrHeight</code>. One set → the other keeps aspect ratio</td>
+</tr>
+<tr>
+<td><code>keepAspectRatio</code></td>
+<td><code>boolean</code></td>
+<td><code>false</code></td>
+<td>With both <code>width</code> + <code>height</code>: fit-within instead of stretching</td>
+</tr>
+<tr>
+<td><code>quality</code></td>
+<td><code>number</code></td>
+<td><code>0.85</code></td>
+<td>JPEG / WebP / AVIF quality, <code>0..1</code></td>
+</tr>
+<tr>
+<td><code>format</code></td>
+<td><code>'image/jpeg' | 'image/webp' | 'image/png' | 'image/avif'</code></td>
+<td><code>'image/jpeg'</code></td>
+<td>Output format</td>
+</tr>
+<tr>
+<td><code>maxSizeMB</code></td>
+<td><code>number</code></td>
+<td>—</td>
+<td>Target maximum output size. Log-linear quality search, then dimension ladder</td>
+</tr>
+<tr>
+<td><code>targetSizeStrict</code></td>
+<td><code>boolean</code></td>
+<td><code>false</code></td>
+<td>Keep shrinking past the default floors until the budget is met (≤64 probes)</td>
+</tr>
+<tr>
+<td><code>minQuality</code></td>
+<td><code>number</code></td>
+<td><code>0.2</code> (<code>0.05</code> strict)</td>
+<td>Lowest quality the <code>maxSizeMB</code> ladder may probe</td>
+</tr>
+<tr>
+<td><code>minDimension</code></td>
+<td><code>number</code></td>
+<td><code>64</code></td>
+<td>Dimension floor (px, longest edge) in strict mode</td>
+</tr>
+<tr>
+<td><code>rotate</code></td>
+<td><code>0 | 90 | 180 | 270</code></td>
+<td>—</td>
+<td>Manual rotation CW; <code>0</code> disables EXIF auto-rotation</td>
+</tr>
+<tr>
+<td><code>mirror</code></td>
+<td><code>'horizontal' | 'vertical'</code></td>
+<td>—</td>
+<td>Flip after rotation</td>
+</tr>
+<tr>
+<td><code>sharpen</code></td>
+<td><code>number</code></td>
+<td><code>0</code></td>
+<td>Post-resize unsharp mask, <code>0..1</code> (ignored for lossless PNG)</td>
+</tr>
+<tr>
+<td><code>qualityBoost</code></td>
+<td><code>boolean</code></td>
+<td><code>false</code></td>
+<td>Map <code>quality</code> up +0.1 for WebP/AVIF. Photos get sharper at similar size; low-detail content may grow</td>
+</tr>
+<tr>
+<td><code>maxPixels</code></td>
+<td><code>number</code></td>
+<td>—</td>
+<td>Refuse inputs whose header width × height exceeds this (throws <code>FILE_TOO_LARGE</code>, no decode)</td>
+</tr>
+<tr>
+<td><code>colorSpace</code></td>
+<td><code>'srgb' | 'display-p3'</code></td>
+<td><code>'srgb'</code></td>
+<td>Canvas color space; falls back to <code>srgb</code> when unsupported</td>
+</tr>
+<tr>
+<td><code>backgroundColor</code></td>
+<td><code>string</code></td>
+<td>—</td>
+<td>CSS color behind transparency — JPEG only. Invalid → <code>INVALID_OPTIONS</code></td>
+</tr>
+<tr>
+<td><code>animatedHandling</code></td>
+<td><code>'first-frame' | 'passthrough' | 'error'</code></td>
+<td><code>'first-frame'</code></td>
+<td>Behaviour for GIF, APNG and animated WebP</td>
+</tr>
+<tr>
+<td><code>passThroughUnderBytes</code></td>
+<td><code>number</code></td>
+<td>—</td>
+<td>Return the original untouched if it is already under this size <strong>and</strong> already in the target format</td>
+</tr>
+<tr>
+<td><code>continueOnError</code></td>
+<td><code>boolean</code></td>
+<td><code>false</code></td>
+<td><code>compressAll()</code> only: failures become <code>null</code> instead of rejecting</td>
+</tr>
+<tr>
+<td><code>maxConcurrency</code></td>
+<td><code>number</code></td>
+<td><code>2</code></td>
+<td>Parallel files in batch APIs; <code>≤ 0</code> = unlimited</td>
+</tr>
+<tr>
+<td><code>forcePath</code></td>
+<td><code>CompressionPath</code></td>
+<td>—</td>
+<td>Try only this path; throws <code>INVALID_OPTIONS</code> / <code>ALL_PATHS_FAILED</code></td>
+</tr>
+<tr>
+<td><code>forceServer</code></td>
+<td><code>boolean</code></td>
+<td><code>false</code></td>
+<td>Skip client compression</td>
+</tr>
+<tr>
+<td><code>signal</code></td>
+<td><code>AbortSignal</code></td>
+<td>—</td>
+<td>Cancels in-flight or queued work → <code>ABORTED</code></td>
+</tr>
+<tr>
+<td><code>onProgress</code></td>
+<td><code>(progress, index?) =&gt; void</code></td>
+<td>—</td>
+<td>Stage transitions; batch APIs pass the file index</td>
+</tr>
+</tbody>
+</table>
+<p>Full JSDoc for every option lives in <a href="https://github.com/gkzlabs/image-compression/blob/main/src/types.ts"><code>src/types.ts</code></a> and the generated <a href="https://github.com/gkzlabs/image-compression/tree/main/docs/api">API reference</a>.</p>
+<h2 id="result" class="tsd-anchor-link">Result<a href="#result" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<pre><code class="ts"><span class="hl-4">interface</span><span class="hl-1"> </span><span class="hl-10">CompressionResult</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-2">file</span><span class="hl-1">: </span><span class="hl-10">File</span><span class="hl-1">;              </span><span class="hl-8">// compressed image, original name + new extension</span><br/><span class="hl-1">  </span><span class="hl-2">name</span><span class="hl-1">: </span><span class="hl-10">string</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-2">originalSize</span><span class="hl-1">: </span><span class="hl-10">number</span><span class="hl-1">;    </span><span class="hl-8">// bytes</span><br/><span class="hl-1">  </span><span class="hl-2">compressedSize</span><span class="hl-1">: </span><span class="hl-10">number</span><span class="hl-1">;  </span><span class="hl-8">// bytes</span><br/><span class="hl-1">  </span><span class="hl-2">width</span><span class="hl-1">: </span><span class="hl-10">number</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-2">height</span><span class="hl-1">: </span><span class="hl-10">number</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-2">path</span><span class="hl-1">: </span><span class="hl-10">CompressionPath</span><span class="hl-1">;   </span><span class="hl-8">// which cascade step produced it</span><br/><span class="hl-1">  </span><span class="hl-2">durationMs</span><span class="hl-1">: </span><span class="hl-10">number</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-2">tier</span><span class="hl-1">: </span><span class="hl-10">DeviceTier</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-2">mimeType</span><span class="hl-1">: </span><span class="hl-10">string</span><span class="hl-1">;</span><br/><span class="hl-1">  </span><span class="hl-2">targetMet</span><span class="hl-1">?: </span><span class="hl-10">boolean</span><span class="hl-1">;     </span><span class="hl-8">// set when maxSizeMB was requested</span><br/><span class="hl-1">  </span><span class="hl-2">outputQuality</span><span class="hl-1">?: </span><span class="hl-10">number</span><span class="hl-1">;  </span><span class="hl-8">// quality the ladder used</span><br/><span class="hl-1">  </span><span class="hl-2">outputScale</span><span class="hl-1">?: </span><span class="hl-10">number</span><span class="hl-1">;    </span><span class="hl-8">// dimension scale the ladder used</span><br/><span class="hl-1">  </span><span class="hl-2">colorSpace</span><span class="hl-1">?: </span><span class="hl-10">ColorSpace</span><span class="hl-1">; </span><span class="hl-8">// color space actually produced</span><br/><span class="hl-1">}</span>
+</code><button type="button">Copy</button></pre>
+
+<p>Upload it directly: <code>formData.append('file', result.file, result.file.name)</code>.</p>
+<h2 id="errors" class="tsd-anchor-link">Errors<a href="#errors" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>CompressionError</code> carries a stable <code>code</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HEIC_UNSUPPORTED</code></td>
+<td>No <code>ImageDecoder</code> and no <code>heic2any</code> fallback</td>
+</tr>
+<tr>
+<td><code>WORKER_INIT_FAILED</code></td>
+<td>Worker blocked (CSP, policy, OOM)</td>
+</tr>
+<tr>
+<td><code>ALL_PATHS_FAILED</code></td>
+<td>Cascade exhausted, or the forced path failed</td>
+</tr>
+<tr>
+<td><code>ABORTED</code></td>
+<td><code>AbortSignal</code> fired</td>
+</tr>
+<tr>
+<td><code>INVALID_FILE</code></td>
+<td>Input is not a decodable image</td>
+</tr>
+<tr>
+<td><code>INVALID_OPTIONS</code></td>
+<td>Invalid <code>forcePath</code>, <code>backgroundColor</code>, …</td>
+</tr>
+<tr>
+<td><code>FILE_TOO_LARGE</code></td>
+<td>Over the <code>maxPixels</code> budget or device limits</td>
+</tr>
+<tr>
+<td><code>ANIMATED_IMAGE</code></td>
+<td>Animated input with <code>animatedHandling: 'error'</code></td>
+</tr>
+<tr>
+<td><code>UNKNOWN</code></td>
+<td>Catch-all</td>
+</tr>
+</tbody>
+</table>
+<p>The cascade does not throw on runtime decode or encode failures. It falls back to <code>server-fallback</code> and returns the original file; <code>CompressionError</code> is reserved for programmer errors and explicit actions.</p>
+<h2 id="which-output-format-should-i-use" class="tsd-anchor-link">Which output format should I use?<a href="#which-output-format-should-i-use" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Measured on the same 1920×1080 landscape photo (libwebp 1.3 / libaom 3.8):</p>
 <table>
 <thead>
@@ -213,40 +459,105 @@ fits better.</p>
 <tr>
 <td><code>image/jpeg</code></td>
 <td>baseline</td>
-<td>0.12s (fastest)</td>
+<td>0.12 s (fastest)</td>
 <td>100%</td>
 </tr>
 <tr>
-<td><strong><code>image/webp</code></strong> ⭐</td>
+<td><strong><code>image/webp</code></strong> (recommended)</td>
 <td><strong>−28 to −33%</strong></td>
-<td>0.48s (fast)</td>
+<td>0.48 s (fast)</td>
 <td>99.1%</td>
 </tr>
 <tr>
 <td><code>image/avif</code></td>
 <td>−63 to −70%</td>
-<td>2.84s+ (<strong>24× slower</strong>)</td>
-<td>96.4% (decode)</td>
+<td>2.84 s+ (<strong>24× slower</strong>)</td>
+<td>Decode universal; native Canvas <strong>encode</strong> not yet in major browsers</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Recommendation for client-side compression (this library's use case):</strong></p>
 <ul>
-<li>⭐ <strong>Use <code>image/webp</code></strong> for uploads. It's ~30% smaller than JPEG with
-essentially the same encode cost (0.48s vs 0.12s on 4K), and every modern
-browser supports it. This is the best size/speed trade-off for real-time
-browser compression.</li>
-<li><code>image/jpeg</code> — only when the downstream server/API requires JPEG exactly.</li>
-<li><code>image/avif</code> — technically the smallest (−50% vs WebP), but <strong>AVIF encode is
-24× slower than WebP</strong> (2.84s minimum even at max speed on an M2, longer on
-phones) and still requires a 3MB+ WASM encoder outside Chromium 130+. It
-shines for <strong>server-side / build-time pre-generation</strong>, not real-time
-client-side compression. The library will encode AVIF natively where the
-browser supports it (Chromium 130+) and transparently fall back to WebP/JPEG
-elsewhere — but for uploads, WebP is the pragmatic default.</li>
-<li><code>image/png</code> — only for lossless / transparency needs (largest output).</li>
+<li><strong><code>image/webp</code> for uploads</strong> — ~30% smaller than JPEG at similar encode cost, the best size/speed trade-off for real-time browser compression.</li>
+<li><code>image/jpeg</code> — only when the downstream server or API requires JPEG exactly.</li>
+<li><code>image/avif</code> — smallest output, but AVIF encode is ~24× slower than WebP and major browsers (Chrome, Safari, Firefox) do not yet expose native Canvas AVIF <em>encoding</em>. The library probes native support and falls back to WebP/JPEG automatically. For true AVIF output, transcode server-side or at build time.</li>
+<li><code>image/png</code> — lossless or transparency needs only (largest output).</li>
 </ul>
-<h2 id="🌐-browser-support" class="tsd-anchor-link">🌐 Browser Support<a href="#🌐-browser-support" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h2 id="benchmarks" class="tsd-anchor-link">Benchmarks<a href="#benchmarks" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Run <code>npm run bench</code> to measure <code>webcodecs-worker</code> vs <code>offscreen-worker</code> vs <code>canvas-main</code> and Worker Pool batch throughput on your machine, including feature cost comparisons (<code>sharpen</code>, <code>qualityBoost</code>, multi-step downscale, target-size search).</p>
+<ul>
+<li><a href="https://gkzlabs.github.io/image-compression/bench/">Live dashboard</a></li>
+<li><a href="https://github.com/gkzlabs/image-compression/blob/main/bench/results/BENCHMARKS.md">Raw BENCHMARKS.md</a></li>
+</ul>
+<h2 id="comparison-vs" class="tsd-anchor-link">Comparison vs <code>browser-image-compression</code><a href="#comparison-vs" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The most widely used browser compression library (~6M downloads/month). Each row is verified by this repository's benchmark and browser test suites.</p>
+<table>
+<thead>
+<tr>
+<th>Capability</th>
+<th><strong>@gkzlabs/image-compression</strong></th>
+<th>browser-image-compression</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Runtime dependencies</td>
+<td><strong>0</strong> (self-contained RPC + Worker Pool)</td>
+<td>1 (<code>uzip</code>)</td>
+</tr>
+<tr>
+<td>Worker encode path</td>
+<td><strong>WebCodecs + OffscreenCanvas</strong> (pooled, hardware-accelerated)</td>
+<td>Canvas2D (single worker)</td>
+</tr>
+<tr>
+<td>Output formats</td>
+<td><strong>WebP / JPEG / PNG / AVIF</strong> (auto-fallback)</td>
+<td>JPEG / WebP / PNG</td>
+</tr>
+<tr>
+<td>Target file size (<code>maxSizeMB</code>)</td>
+<td>Log-linear quality search + dimension ladder</td>
+<td>Quality iteration only</td>
+</tr>
+<tr>
+<td>HEIC decode</td>
+<td>Native <code>ImageDecoder</code> + WASM fallback</td>
+<td>Not supported</td>
+</tr>
+<tr>
+<td>Transforms (rotate, mirror, exact size)</td>
+<td>In the Worker (main-thread fallback)</td>
+<td>EXIF orientation only</td>
+</tr>
+<tr>
+<td>Streaming API</td>
+<td><code>AsyncIterable</code>, no RxJS</td>
+<td>Callback only</td>
+</tr>
+<tr>
+<td>Cancellation</td>
+<td><code>AbortSignal</code> (in-flight and queued)</td>
+<td><code>AbortSignal</code></td>
+</tr>
+<tr>
+<td>Bounded batch concurrency</td>
+<td><code>compressAll()</code> / <code>compressAllSettled()</code> with Worker Pool</td>
+<td>Manual loop</td>
+</tr>
+<tr>
+<td>Bundle (main, brotlied)</td>
+<td><strong>15.5 kB</strong></td>
+<td>~30 kB+</td>
+</tr>
+<tr>
+<td>Framework examples</td>
+<td>5 (React, Vue, Svelte, Angular, Vanilla)</td>
+<td>Docs only</td>
+</tr>
+</tbody>
+</table>
+<p>Both libraries compress images in the browser. This package adds format conversion with automatic fallback, HEIC decoding, hard size guarantees, a streaming API, and a tier-aware WebCodecs Worker Pool. If you only need a simple JPEG resize, either works.</p>
+<h2 id="browser-support" class="tsd-anchor-link">Browser support<a href="#browser-support" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <table>
 <thead>
 <tr>
@@ -264,7 +575,7 @@ elsewhere — but for uploads, WebP is the pragmatic default.</li>
 <tr>
 <td>Safari (macOS)</td>
 <td>16.3+</td>
-<td>OffscreenCanvas + Canvas2D cascade</td>
+<td>OffscreenCanvas + Canvas2D cascade (WebP encode falls back to JPEG)</td>
 </tr>
 <tr>
 <td>Safari (iOS)</td>
@@ -283,63 +594,19 @@ elsewhere — but for uploads, WebP is the pragmatic default.</li>
 </tr>
 </tbody>
 </table>
-<p><strong>Tier system:</strong></p>
+<p>Device tiers and default Worker Pool sizing:</p>
 <ul>
-<li><strong><code>high</code></strong> — Chrome/Edge with WebCodecs + OffscreenCanvas + 4+ cores + 4GB+ RAM</li>
-<li><strong><code>mid</code></strong> — Safari 16.3+ with OffscreenCanvas, 2+ cores</li>
-<li><strong><code>low</code></strong> — Any other browser. Falls back to <code>canvas-main</code> (main thread) or <code>server-fallback</code></li>
+<li><code>high</code> — Chrome/Edge with WebCodecs + OffscreenCanvas, 4+ cores, 4 GB+ RAM → up to <strong>4 workers</strong> (30 s idle timeout)</li>
+<li><code>mid</code> — Safari 16.3+ with OffscreenCanvas, 2+ cores → up to <strong>2 workers</strong> (15 s idle timeout)</li>
+<li><code>low</code> — anything else → <code>canvas-main</code> or <strong>1 worker</strong> (10 s idle timeout) / <code>server-fallback</code></li>
 </ul>
-<h2 id="🧪-tests" class="tsd-anchor-link">🧪 Tests<a href="#🧪-tests" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<pre><code class="bash"><span class="hl-6">npm</span><span class="hl-1"> </span><span class="hl-3">test</span><span class="hl-1">              </span><span class="hl-8"># 328 passed, 5 skipped, 0 failing</span><br/><span class="hl-6">npm</span><span class="hl-1"> </span><span class="hl-3">run</span><span class="hl-1"> </span><span class="hl-3">test:coverage</span><span class="hl-1"> </span><span class="hl-8"># v8 coverage + threshold gate (lines/stmts ≥70, branches ≥70, funcs ≥85)</span><br/><span class="hl-6">npm</span><span class="hl-1"> </span><span class="hl-3">run</span><span class="hl-1"> </span><span class="hl-3">test:browser</span><span class="hl-1">  </span><span class="hl-8"># real Chromium: every cascade path, __IC_WORKER_URL, worker-404 fallback</span><br/><span class="hl-6">npm</span><span class="hl-1"> </span><span class="hl-3">run</span><span class="hl-1"> </span><span class="hl-3">test:worker</span><span class="hl-1">   </span><span class="hl-8"># real Chromium: worker-thread evidence, pixel checks, mid-flight dispose</span><br/><span class="hl-6">npm</span><span class="hl-1"> </span><span class="hl-3">run</span><span class="hl-1"> </span><span class="hl-3">lint</span><span class="hl-1">          </span><span class="hl-8"># tsc clean</span><br/><span class="hl-6">npm</span><span class="hl-1"> </span><span class="hl-3">run</span><span class="hl-1"> </span><span class="hl-3">build</span><span class="hl-1">         </span><span class="hl-8"># ESM + CJS bundle + worker</span>
-</code><button type="button">Copy</button></pre>
-
-<p><strong>Coverage:</strong></p>
-<ul>
-<li><code>service.ts</code> — <code>compress()</code>, <code>compressAll()</code>, cascade logic, error handling</li>
-<li><code>stream.ts</code> — <code>compress$()</code>, <code>compressAll$()</code>, AsyncIterable semantics</li>
-<li><code>types.ts</code> — <code>CompressionError</code>, all union types</li>
-<li><code>capabilities.ts</code> — device feature detection</li>
-<li><code>exif.ts</code> — JPEG EXIF orientation (1-8)</li>
-<li><code>worker-helpers.ts</code> — EXIF auto-rotation, manual <code>applyRotation()</code>, exact <code>resizeExact()</code>, multi-step <code>downscaleInSteps()</code>, <code>applySharpen()</code> (real Canvas2D via @napi-rs/canvas)</li>
-<li><code>quality.spec.ts</code> — v1.1.0 features: multi-step downscale, sharpen, qualityBoost, no-hang guards for 0/NaN/negative targets</li>
-<li><code>applyTransforms.spec.ts</code> — 11 tests for rotation, mirror, exact resize, aspect ratio</li>
-<li><code>rpc.spec.ts</code> — worker RPC protocol, including the fail-fast path when a worker never loads</li>
-<li><code>worker-resolution.spec.ts</code> — the 3 worker-URL strategies (<code>__IC_WORKER_URL</code>, <code>new URL(..., import.meta.url)</code>, page-relative fallback)</li>
-</ul>
-<p><strong>Skipped tests</strong> (5) — need a real browser/hardware:</p>
-<ul>
-<li>3 tests assume a Chrome 149+ environment. There is <strong>no Playwright/JSDOM e2e
-suite in CI</strong> yet: unit tests run under <code>happy-dom</code> with <code>@napi-rs/canvas</code> as a
-Canvas2D polyfill, so real <code>Worker</code> / <code>OffscreenCanvas</code> / WebCodecs paths are
-exercised by <code>npm run bench</code> (headless Chromium via Puppeteer) rather than by
-<code>npm test</code>. Adding a browser matrix is tracked as the next CI improvement.</li>
-<li>2 tier-downgrade tests require real hardware mocks (happy-dom reports no
-<code>deviceMemory</code>/<code>hardwareConcurrency</code>, so <code>detectCapabilities()</code> returns <code>low</code>)</li>
-</ul>
-<h2 id="🔄-transform-order" class="tsd-anchor-link">🔄 Transform Order<a href="#🔄-transform-order" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p>When multiple transforms are specified, they're applied in this order:</p>
-<pre><code><span class="hl-7">1.</span><span class="hl-1"> </span><span class="hl-5">EXIF</span><span class="hl-1"> </span><span class="hl-2">auto</span><span class="hl-1">-</span><span class="hl-6">rotation</span><span class="hl-1">      (</span><span class="hl-2">unless</span><span class="hl-1"> </span><span class="hl-2">rotate</span><span class="hl-1"> </span><span class="hl-2">is</span><span class="hl-1"> </span><span class="hl-2">explicitly</span><span class="hl-1"> </span><span class="hl-2">set</span><span class="hl-1">)</span><br/><span class="hl-7">2.</span><span class="hl-1"> </span><span class="hl-2">Manual</span><span class="hl-1"> </span><span class="hl-6">rotate</span><span class="hl-1">           (</span><span class="hl-2">rotate</span><span class="hl-1">: </span><span class="hl-7">90</span><span class="hl-1"> | </span><span class="hl-7">180</span><span class="hl-1"> | </span><span class="hl-7">270</span><span class="hl-1">)</span><br/><span class="hl-7">3.</span><span class="hl-1"> </span><span class="hl-6">Mirror</span><span class="hl-1">                  (</span><span class="hl-2">mirror</span><span class="hl-1">: </span><span class="hl-3">&#39;horizontal&#39;</span><span class="hl-1"> | </span><span class="hl-3">&#39;vertical&#39;</span><span class="hl-1">)</span><br/><span class="hl-7">4.</span><span class="hl-1"> </span><span class="hl-6">Resize</span><span class="hl-1">                  (</span><span class="hl-2">width</span><span class="hl-1">/</span><span class="hl-2">height</span><span class="hl-1">/</span><span class="hl-2">maxWidthOrHeight</span><span class="hl-1">)</span><br/><span class="hl-7">5.</span><span class="hl-1"> </span><span class="hl-6">Encode</span><span class="hl-1">                  (</span><span class="hl-2">format</span><span class="hl-1">: </span><span class="hl-3">&#39;image/jpeg&#39;</span><span class="hl-1"> | </span><span class="hl-3">&#39;image/webp&#39;</span><span class="hl-1"> | </span><span class="hl-3">&#39;image/png&#39;</span><span class="hl-1">)</span>
-</code><button>Copy</button></pre>
-
-<h2 id="🏗️-architecture" class="tsd-anchor-link">🏗️ Architecture<a href="#🏗️-architecture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<pre><code><span class="hl-1">┌─────────────────────────────────────────────────┐</span><br/><span class="hl-1">│  </span><span class="hl-6">ImageCompression</span><span class="hl-1"> (</span><span class="hl-10">Promise</span><span class="hl-1"> </span><span class="hl-5">API</span><span class="hl-1">)                 │</span><br/><span class="hl-1">│  ─────────────────────────────                  │</span><br/><span class="hl-1">│  • </span><span class="hl-6">getCapabilities</span><span class="hl-1">()  (</span><span class="hl-2">lazy</span><span class="hl-1">, </span><span class="hl-2">cached</span><span class="hl-1">)            │</span><br/><span class="hl-1">│  • </span><span class="hl-6">compress</span><span class="hl-1">()         (</span><span class="hl-2">single</span><span class="hl-1"> </span><span class="hl-2">file</span><span class="hl-1">)             │</span><br/><span class="hl-1">│  • </span><span class="hl-6">compressAll</span><span class="hl-1">()      (</span><span class="hl-2">batched</span><span class="hl-1">, </span><span class="hl-2">maxConcurrent</span><span class="hl-1">)  │</span><br/><span class="hl-1">└──────────────────┬──────────────────────────────┘</span><br/><span class="hl-1">                   │</span><br/><span class="hl-1">        ┌──────────┴──────────┐</span><br/><span class="hl-1">        │                     │</span><br/><span class="hl-1">        ▼                     ▼</span><br/><span class="hl-1">┌────────────────┐   ┌─────────────────────────┐</span><br/><span class="hl-1">│ </span><span class="hl-6">compress$</span><span class="hl-1">()    │   │ </span><span class="hl-6">compressAll$</span><span class="hl-1">()          │</span><br/><span class="hl-1">│ ─────────────  │   │ ────────────────────    │</span><br/><span class="hl-1">│ </span><span class="hl-2">AsyncIterable</span><span class="hl-1">  │   │ </span><span class="hl-2">AsyncIterable</span><span class="hl-1">           │</span><br/><span class="hl-1">│ </span><span class="hl-2">Progress</span><span class="hl-1"> +     │   │ </span><span class="hl-2">Per</span><span class="hl-1">-</span><span class="hl-2">file</span><span class="hl-1"> </span><span class="hl-2">progress</span><span class="hl-1">       │</span><br/><span class="hl-1">│ </span><span class="hl-2">Result</span><span class="hl-1">         │   │ + </span><span class="hl-2">final</span><span class="hl-1"> </span><span class="hl-2">result</span><span class="hl-1"> </span><span class="hl-2">array</span><span class="hl-1">    │</span><br/><span class="hl-1">└────────────────┘   └─────────────────────────┘</span><br/><span class="hl-1">                   │</span><br/><span class="hl-1">                   ▼</span><br/><span class="hl-1">        ┌─────────────────────────────┐</span><br/><span class="hl-1">        │  </span><span class="hl-7">4</span><span class="hl-1">-</span><span class="hl-2">path</span><span class="hl-1"> </span><span class="hl-2">cascade</span><span class="hl-1">             │</span><br/><span class="hl-1">        │  </span><span class="hl-7">1.</span><span class="hl-1"> </span><span class="hl-2">webcodecs</span><span class="hl-1">-</span><span class="hl-2">worker</span><span class="hl-1">         │</span><br/><span class="hl-1">        │  </span><span class="hl-7">2.</span><span class="hl-1"> </span><span class="hl-2">offscreen</span><span class="hl-1">-</span><span class="hl-2">worker</span><span class="hl-1">         │</span><br/><span class="hl-1">        │  </span><span class="hl-7">3.</span><span class="hl-1"> </span><span class="hl-2">canvas</span><span class="hl-1">-</span><span class="hl-2">main</span><span class="hl-1">              │</span><br/><span class="hl-1">        │  </span><span class="hl-7">4.</span><span class="hl-1"> </span><span class="hl-2">server</span><span class="hl-1">-</span><span class="hl-2">fallback</span><span class="hl-1">          │</span><br/><span class="hl-1">        └─────────────────────────────┘</span>
-</code><button>Copy</button></pre>
-
-<h2 id="📂-project-structure" class="tsd-anchor-link">📂 Project Structure<a href="#📂-project-structure" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<pre><code><span class="hl-1">@</span><span class="hl-2">gkzlabs</span><span class="hl-1">/</span><span class="hl-2">image</span><span class="hl-1">-</span><span class="hl-2">compression</span><span class="hl-1">/</span><br/><span class="hl-1">├── </span><span class="hl-2">src</span><span class="hl-1">/</span><br/><span class="hl-1">│   ├── </span><span class="hl-2">index</span><span class="hl-1">.</span><span class="hl-2">ts</span><span class="hl-1">             # </span><span class="hl-2">Public</span><span class="hl-1"> </span><span class="hl-5">API</span><br/><span class="hl-1">│   ├── </span><span class="hl-2">service</span><span class="hl-1">.</span><span class="hl-2">ts</span><span class="hl-1">           # </span><span class="hl-2">ImageCompression</span><span class="hl-1"> </span><span class="hl-4">class</span><br/><span class="hl-1">│   ├── </span><span class="hl-10">stream</span><span class="hl-1">.</span><span class="hl-10">ts</span><span class="hl-1">            # </span><span class="hl-10">AsyncIterable</span><span class="hl-1"> </span><span class="hl-10">wrappers</span><br/><span class="hl-1">│   ├── </span><span class="hl-10">types</span><span class="hl-1">.</span><span class="hl-10">ts</span><span class="hl-1">             # </span><span class="hl-10">All</span><span class="hl-1"> </span><span class="hl-10">types</span><span class="hl-1"> + </span><span class="hl-10">CompressionError</span><br/><span class="hl-1">│   ├── </span><span class="hl-10">capabilities</span><span class="hl-1">.</span><span class="hl-10">ts</span><span class="hl-1">      # </span><span class="hl-10">detectCapabilities</span><span class="hl-1">()</span><br/><span class="hl-1">│   ├── </span><span class="hl-10">exif</span><span class="hl-1">.</span><span class="hl-10">ts</span><span class="hl-1">              # </span><span class="hl-10">readExifOrientation</span><span class="hl-1">()</span><br/><span class="hl-1">│   ├── </span><span class="hl-10">worker</span><span class="hl-1">.</span><span class="hl-10">ts</span><span class="hl-1">            # </span><span class="hl-10">Worker</span><span class="hl-1"> </span><span class="hl-10">source</span><br/><span class="hl-1">│   ├── </span><span class="hl-10">worker</span><span class="hl-1">-</span><span class="hl-10">helpers</span><span class="hl-1">.</span><span class="hl-10">ts</span><span class="hl-1">    # </span><span class="hl-10">EXIF</span><span class="hl-1"> </span><span class="hl-10">rotation</span><span class="hl-1"> + </span><span class="hl-10">resize</span><br/><span class="hl-1">│   ├── </span><span class="hl-10">webcodecs</span><span class="hl-1">.</span><span class="hl-10">d</span><span class="hl-1">.</span><span class="hl-10">ts</span><span class="hl-1">       # </span><span class="hl-10">Type</span><span class="hl-1"> </span><span class="hl-10">defs</span><span class="hl-1"> </span><span class="hl-10">for</span><span class="hl-1"> </span><span class="hl-10">WebCodecs</span><br/><span class="hl-1">│   └── </span><span class="hl-10">__stubs__</span><span class="hl-1">/           # </span><span class="hl-10">Test</span><span class="hl-1"> </span><span class="hl-10">stubs</span><br/><span class="hl-1">├── </span><span class="hl-10">test</span><span class="hl-1">/                    # </span><span class="hl-10">Real</span><span class="hl-1">-</span><span class="hl-10">browser</span><span class="hl-1"> </span><span class="hl-10">verification</span><span class="hl-1"> (</span><span class="hl-10">Puppeteer</span><span class="hl-1">)</span><br/><span class="hl-1">│   ├── </span><span class="hl-10">browser</span><span class="hl-1">-</span><span class="hl-10">smoke</span><span class="hl-1">.</span><span class="hl-10">mjs</span><span class="hl-1">    # </span><span class="hl-10">all</span><span class="hl-1"> </span><span class="hl-10">cascade</span><span class="hl-1"> </span><span class="hl-10">paths</span><span class="hl-1"> + </span><span class="hl-10">worker</span><span class="hl-1">-404 </span><span class="hl-10">fallback</span><br/><span class="hl-1">│   └── </span><span class="hl-10">angular</span><span class="hl-1">-</span><span class="hl-10">cli</span><span class="hl-1">-</span><span class="hl-10">e2e</span><span class="hl-1">.</span><span class="hl-10">mjs</span><span class="hl-1">  # </span><span class="hl-10">Angular</span><span class="hl-1"> </span><span class="hl-10">CLI</span><span class="hl-1"> </span><span class="hl-10">production</span><span class="hl-1"> </span><span class="hl-10">build</span><span class="hl-1"> (</span><span class="hl-10">hostile</span><span class="hl-1"> </span><span class="hl-10">bundler</span><span class="hl-1">)</span><br/><span class="hl-1">├── </span><span class="hl-10">examples</span><span class="hl-1">/                # </span><span class="hl-10">react</span><span class="hl-1">, </span><span class="hl-10">vue</span><span class="hl-1">, </span><span class="hl-10">svelte</span><span class="hl-1">, </span><span class="hl-10">angular</span><span class="hl-1"> (</span><span class="hl-10">Vite</span><span class="hl-1">) + </span><span class="hl-10">angular</span><span class="hl-1">-</span><span class="hl-10">cli</span><br/><span class="hl-1">├── </span><span class="hl-10">dist</span><span class="hl-1">/                    # </span><span class="hl-10">Built</span><span class="hl-1"> </span><span class="hl-10">output</span><span class="hl-1"> (</span><span class="hl-10">ESM</span><span class="hl-1">)</span><br/><span class="hl-1">├── </span><span class="hl-10">package</span><span class="hl-1">.</span><span class="hl-10">json</span><br/><span class="hl-1">├── </span><span class="hl-10">tsconfig</span><span class="hl-1">.</span><span class="hl-10">json</span><br/><span class="hl-1">├── </span><span class="hl-10">tsconfig</span><span class="hl-1">.</span><span class="hl-10">build</span><span class="hl-1">.</span><span class="hl-10">json</span><br/><span class="hl-1">├── </span><span class="hl-10">tsconfig</span><span class="hl-1">.</span><span class="hl-10">test</span><span class="hl-1">.</span><span class="hl-10">json</span><br/><span class="hl-1">├── </span><span class="hl-10">vitest</span><span class="hl-1">.</span><span class="hl-10">config</span><span class="hl-1">.</span><span class="hl-10">ts</span><br/><span class="hl-1">├── </span><span class="hl-10">vitest</span><span class="hl-1">.</span><span class="hl-10">setup</span><span class="hl-1">.</span><span class="hl-10">ts</span><span class="hl-1">          # </span><span class="hl-10">Polyfills</span><span class="hl-1"> </span><span class="hl-10">for</span><span class="hl-1"> </span><span class="hl-10">tests</span><br/><span class="hl-1">├── .</span><span class="hl-10">editorconfig</span><br/><span class="hl-1">├── .</span><span class="hl-10">gitattributes</span><br/><span class="hl-1">├── .</span><span class="hl-10">gitignore</span><br/><span class="hl-1">├── .</span><span class="hl-10">gitlab</span><span class="hl-1">-</span><span class="hl-10">ci</span><span class="hl-1">.</span><span class="hl-10">yml</span><span class="hl-1">           # </span><span class="hl-10">ARCHIVED</span><span class="hl-1"> — </span><span class="hl-10">GitHub</span><span class="hl-1"> </span><span class="hl-10">Actions</span><span class="hl-1"> </span><span class="hl-10">is</span><span class="hl-1"> </span><span class="hl-10">the</span><span class="hl-1"> </span><span class="hl-10">only</span><span class="hl-1"> </span><span class="hl-10">CI</span><br/><span class="hl-1">├── </span><span class="hl-10">LICENSE</span><span class="hl-1">                  # </span><span class="hl-10">MIT</span><br/><span class="hl-1">├── </span><span class="hl-10">CHANGELOG</span><span class="hl-1">.</span><span class="hl-10">md</span><br/><span class="hl-1">├── </span><span class="hl-10">README</span><span class="hl-1">.</span><span class="hl-10">md</span><br/><span class="hl-1">├── </span><span class="hl-10">CONTRIBUTING</span><span class="hl-1">.</span><span class="hl-10">md</span><br/><span class="hl-1">└── </span><span class="hl-10">SECURITY</span><span class="hl-1">.</span><span class="hl-10">md</span>
-</code><button>Copy</button></pre>
-
-<h2 id="🤝-related-packages" class="tsd-anchor-link">🤝 Related Packages<a href="#🤝-related-packages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<ul>
-<li><strong><code>angular-image-compression</code></strong> — Angular DI wrapper. Adds <code>Observable</code> variants, <code>@Injectable()</code> service. Depends on <code>@gkzlabs/image-compression</code>.</li>
-</ul>
-<h2 id="🎮-live-demo" class="tsd-anchor-link">🎮 Live Demo<a href="#🎮-live-demo" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p>Try it in your browser — no install needed:</p>
+<p>Per-bundler setup and browser quirks: <a href="https://github.com/gkzlabs/image-compression/blob/main/docs/BROWSER_COMPAT.md">Browser compatibility</a>.</p>
+<h2 id="examples" class="tsd-anchor-link">Examples<a href="#examples" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <table>
 <thead>
 <tr>
 <th>Framework</th>
-<th>Live Demo</th>
+<th>Live demo</th>
 <th>Source</th>
 </tr>
 </thead>
@@ -347,63 +614,50 @@ exercised by <code>npm run bench</code> (headless Chromium via Puppeteer) rather
 <tr>
 <td><img src="https://raw.githubusercontent.com/gkzlabs/image-compression/main/docs/assets/logos/react.svg" width="18" height="18" valign="middle" alt="React"> React</td>
 <td><a href="https://gkzlabs.github.io/image-compression/examples/react/">examples/react/</a></td>
-<td><a href="https://github.com/gkzlabs/image-compression/tree/main/examples/react/"><code>examples/react/</code></a></td>
+<td><a href="https://github.com/gkzlabs/image-compression/tree/main/examples/react/">source</a></td>
 </tr>
 <tr>
 <td><img src="https://raw.githubusercontent.com/gkzlabs/image-compression/main/docs/assets/logos/vue.svg" width="18" height="18" valign="middle" alt="Vue"> Vue</td>
 <td><a href="https://gkzlabs.github.io/image-compression/examples/vue/">examples/vue/</a></td>
-<td><a href="https://github.com/gkzlabs/image-compression/tree/main/examples/vue/"><code>examples/vue/</code></a></td>
+<td><a href="https://github.com/gkzlabs/image-compression/tree/main/examples/vue/">source</a></td>
 </tr>
 <tr>
 <td><img src="https://raw.githubusercontent.com/gkzlabs/image-compression/main/docs/assets/logos/svelte.svg" width="18" height="18" valign="middle" alt="Svelte"> Svelte</td>
 <td><a href="https://gkzlabs.github.io/image-compression/examples/svelte/">examples/svelte/</a></td>
-<td><a href="https://github.com/gkzlabs/image-compression/tree/main/examples/svelte/"><code>examples/svelte/</code></a></td>
+<td><a href="https://github.com/gkzlabs/image-compression/tree/main/examples/svelte/">source</a></td>
 </tr>
 <tr>
 <td><img src="https://raw.githubusercontent.com/gkzlabs/image-compression/main/docs/assets/logos/angular.svg" width="18" height="18" valign="middle" alt="Angular"> Angular</td>
 <td><a href="https://gkzlabs.github.io/image-compression/examples/angular/">examples/angular/</a></td>
-<td><a href="https://github.com/gkzlabs/image-compression/tree/main/examples/angular/"><code>examples/angular/</code></a></td>
+<td><a href="https://github.com/gkzlabs/image-compression/tree/main/examples/angular/">source</a></td>
 </tr>
 <tr>
 <td><img src="https://raw.githubusercontent.com/gkzlabs/image-compression/main/docs/assets/logos/javascript.svg" width="18" height="18" valign="middle" alt="Vanilla JS"> Vanilla</td>
 <td><a href="https://gkzlabs.github.io/image-compression/examples/vanilla/">examples/vanilla/</a></td>
-<td><a href="https://github.com/gkzlabs/image-compression/tree/main/examples/vanilla/"><code>examples/vanilla/</code></a></td>
+<td><a href="https://github.com/gkzlabs/image-compression/tree/main/examples/vanilla/">source</a></td>
 </tr>
 </tbody>
 </table>
-<p><strong>All examples</strong> → <a href="https://gkzlabs.github.io/image-compression/">landing page</a></p>
-<h2 id="📚-documentation" class="tsd-anchor-link">📚 Documentation<a href="#📚-documentation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The full-featured demo at <a href="https://compress.gkz.info">compress.gkz.info</a> exercises every option.</p>
+<h2 id="documentation" class="tsd-anchor-link">Documentation<a href="#documentation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
-<li><strong><a href="https://github.com/gkzlabs/image-compression/tree/main/examples">Examples Overview</a></strong> — 5 framework examples (vanilla, react, vue, svelte, angular)</li>
-<li><strong><a href="https://github.com/gkzlabs/image-compression/blob/main/docs/EXAMPLES.md">Examples Guide</a></strong> — Detailed framework patterns, lifecycle management, batch processing, HEIC support</li>
-<li><strong><a href="https://github.com/gkzlabs/image-compression/blob/main/docs/BROWSER_COMPAT.md">Browser Compatibility</a></strong> — Per-bundler setup notes (Vite, Webpack, Rollup, esbuild)</li>
-<li><strong><a href="https://github.com/gkzlabs/image-compression/blob/main/docs/SERVER_FALLBACK.md">Server Fallback</a></strong> — How to build the server endpoint for <code>server-fallback</code> results (sharp + Node reference)</li>
-<li><strong><a href="https://github.com/gkzlabs/image-compression/tree/main/docs/api">API Reference</a></strong> — Generated TypeDoc reference</li>
-<li><strong><a href="https://github.com/gkzlabs/image-compression/blob/main/bench/results/BENCHMARKS.md">Benchmarks</a></strong> — Real-world performance numbers for all 3 cascade paths</li>
+<li><a href="https://github.com/gkzlabs/image-compression/blob/main/docs/EXAMPLES.md">Examples guide</a> — framework patterns, lifecycle, batch processing, HEIC</li>
+<li><a href="https://github.com/gkzlabs/image-compression/blob/main/docs/BROWSER_COMPAT.md">Browser compatibility</a> — per-bundler setup, quirks, browser matrix results</li>
+<li><a href="https://github.com/gkzlabs/image-compression/blob/main/docs/SERVER_FALLBACK.md">Server fallback</a> — building the endpoint for <code>server-fallback</code> results (sharp + Node)</li>
+<li><a href="https://github.com/gkzlabs/image-compression/tree/main/docs/api">API reference</a> — generated TypeDoc</li>
+<li><a href="https://github.com/gkzlabs/image-compression/blob/main/bench/results/BENCHMARKS.md">Benchmarks</a> — per-path and Worker Pool numbers</li>
+<li><a href="https://github.com/gkzlabs/image-compression/blob/main/CHANGELOG.md">Changelog</a> — release history and migration notes</li>
+<li><a href="https://github.com/gkzlabs/image-compression/blob/main/docs/OPENSSF-BEST-PRACTICES.md">OpenSSF Best Practices</a> — how each criterion is met</li>
 </ul>
-<h2 id="⚡-benchmarks" class="tsd-anchor-link">⚡ Benchmarks<a href="#⚡-benchmarks" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p>Run <code>npm run bench</code> to measure <code>webcodecs-worker</code> vs <code>offscreen-worker</code> vs <code>canvas-main</code> on your machine, plus the <strong>v1.1.0 feature comparison</strong> (cost of <code>sharpen</code>, <code>qualityBoost</code>, multi-step downscale, binary-search target-size — each feature measured on vs off). Latest numbers in the <a href="https://gkzlabs.github.io/image-compression/bench/">📊 live dashboard</a> (interactive Chart.js view) or <a href="https://github.com/gkzlabs/image-compression/blob/main/bench/results/BENCHMARKS.md">raw BENCHMARKS.md</a>.</p>
-<h2 id="📄-license" class="tsd-anchor-link">📄 License<a href="#📄-license" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p><a href="media/LICENSE">MIT</a></p>
-<h2 id="🤝-contributing-feedback" class="tsd-anchor-link">🤝 Contributing &amp; feedback<a href="#🤝-contributing-feedback" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h2 id="contributing-security-and-license" class="tsd-anchor-link">Contributing, security and license<a href="#contributing-security-and-license" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
-<li><strong>Bug reports / feature requests:</strong> <a href="https://github.com/gkzlabs/image-compression/issues/new/choose">open an issue</a>
-(templates for bug, feature and question).</li>
-<li><strong>Questions and ideas:</strong> <a href="https://github.com/gkzlabs/image-compression/discussions">GitHub Discussions</a>.</li>
-<li><strong>How to contribute:</strong> <a href="media/CONTRIBUTING.md">CONTRIBUTING.md</a> — branch → Conventional
-Commit → pull request, with the CI gates that must pass. Please include a test
-with any behaviour change.</li>
-<li><strong>Security reports:</strong> <a href="media/SECURITY.md">SECURITY.md</a> — <strong>do not</strong> open a public issue
-for a vulnerability — email <strong><a href="mailto:gkz.labs@gmail.com">gkz.labs@gmail.com</a></strong> (see <a href="media/SECURITY.md">SECURITY.md</a>).</li>
+<li><strong>Issues:</strong> <a href="https://github.com/gkzlabs/image-compression/issues/new/choose">bug reports and feature requests</a>. Questions and ideas: <a href="https://github.com/gkzlabs/image-compression/discussions">Discussions</a>.</li>
+<li><strong>Contributing:</strong> <a href="https://github.com/gkzlabs/image-compression/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> — branch and commit conventions, CI gates, test and coverage status, project structure.</li>
+<li><strong>Security:</strong> <a href="https://github.com/gkzlabs/image-compression/blob/main/SECURITY.md">SECURITY.md</a>. Do not open a public issue for a vulnerability; email <strong><a href="mailto:gkz.labs@gmail.com">gkz.labs@gmail.com</a></strong>.</li>
+<li><strong>Code of Conduct:</strong> <a href="https://github.com/gkzlabs/image-compression/blob/main/CODE_OF_CONDUCT.md">CODE_OF_CONDUCT.md</a>.</li>
+<li><strong>License:</strong> <a href="https://github.com/gkzlabs/image-compression/blob/main/LICENSE">MIT</a>.</li>
 </ul>
-<h2 id="🔗-links" class="tsd-anchor-link">🔗 Links<a href="#🔗-links" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<ul>
-<li><a href="https://github.com/gkzlabs/image-compression">GitHub Repository</a></li>
-<li><a href="https://github.com/gkzlabs/image-compression/issues">Issue Tracker</a></li>
-<li><a href="https://github.com/gkzlabs/image-compression/discussions">Discussions</a></li>
-<li><a href="https://github.com/gkzlabs/image-compression/blob/main/CHANGELOG.md">Changelog</a></li>
-<li><a href="media/CONTRIBUTING.md">Contributing</a> · <a href="media/SECURITY.md">Security policy</a> · <a href="media/CODE_OF_CONDUCT.md">Code of conduct</a></li>
-</ul>
+<p>Project status: <a href="https://www.bestpractices.dev/projects/16644">OpenSSF Best Practices</a> · <a href="https://docs.npmjs.com/generating-provenance-statements">npm provenance</a> · <a href="https://socket.dev/npm/package/@gkzlabs/image-compression">Socket</a></p>
 </div></div>
 <div class="col-sidebar">
 <div class="page-menu">
@@ -421,40 +675,48 @@ for a vulnerability — email <strong><a href="mailto:gkz.labs@gmail.com">gkz.la
 <h3>On This Page</h3></summary>
 <div class="tsd-accordion-details"><a href="#gkzlabsimage-compression"><span>@gkzlabs/image-<wbr/>compression</span></a>
 <ul>
+<li><a href="#features"><span>Features</span></a></li>
+<li><a href="#installation"><span>Installation</span></a></li>
 <li>
 <ul>
-<li><a href="#🚀-quick-start-3-lines"><span>🚀 <wbr/>Quick <wbr/>Start (3 lines)</span></a></li></ul></li>
-<li><a href="#✨-features"><span>✨ <wbr/>Features</span></a></li>
-<li><a href="#📦-installation"><span>📦 <wbr/>Installation</span></a></li>
-<li><a href="#🚀-quick-start"><span>🚀 <wbr/>Quick <wbr/>Start</span></a></li>
+<li><a href="#production-notes"><span>Production notes</span></a></li></ul></li>
+<li><a href="#quick-start"><span>Quick start</span></a></li>
 <li>
 <ul>
-<li><a href="#promise-based-vanilla-js"><span>Promise-<wbr/>based (vanilla <wbr/>JS)</span></a></li>
-<li><a href="#streaming-asynciterable"><span>Streaming (<wbr/>Async<wbr/>Iterable)</span></a></li>
-<li><a href="#angular-wrapper-package"><span>Angular (wrapper package)</span></a></li></ul></li>
-<li><a href="#📊-api-surface"><span>📊 <wbr/>API <wbr/>Surface</span></a></li>
+<li><a href="#basic-compression"><span>Basic compression</span></a></li>
+<li><a href="#enforce-a-size-budget"><span>Enforce a size budget</span></a></li>
+<li><a href="#streaming-progress"><span>Streaming progress</span></a></li>
+<li><a href="#batch"><span>Batch</span></a></li></ul></li>
+<li><a href="#recipes"><span>Recipes</span></a></li>
+<li>
+<ul>
+<li><a href="#stateless-helpers-shared-service-idle-workers-shrink-back-to-0"><span>Stateless helpers (shared service, idle workers shrink back to 0)</span></a></li>
+<li><a href="#explicit-resource-management-typescript-52-"><span>Explicit resource management (<wbr/>Type<wbr/>Script 5.2+, )</span></a></li>
+<li><a href="#responsive-in-one-call"><span>Responsive  in one call</span></a></li>
+<li><a href="#animated-images"><span>Animated images</span></a></li>
+<li><a href="#display-p3-and-jpeg-background"><span>Display <wbr/>P3 and <wbr/>JPEG background</span></a></li>
+<li><a href="#angular"><span>Angular</span></a></li>
+<li><a href="#cancel-an-in-flight-or-queued-compression"><span>Cancel an in-<wbr/>flight or queued compression</span></a></li>
+<li><a href="#pre-flight-dimension-check-no-decode"><span>Pre-<wbr/>flight dimension check (no decode)</span></a></li></ul></li>
+<li><a href="#api"><span>API</span></a></li>
 <li>
 <ul>
 <li><a href="#class"><span> class</span></a></li>
-<li><a href="#-streams"><span> /  streams</span></a></li>
+<li><a href="#streams"><span>Streams</span></a></li>
+<li><a href="#stateless-helpers"><span>Stateless helpers</span></a></li>
 <li><a href="#utilities"><span>Utilities</span></a></li>
-<li><a href="#transform-helpers-low-level"><span>Transform <wbr/>Helpers (low-<wbr/>level)</span></a></li>
+<li><a href="#types-and-error-class"><span>Types and error class</span></a></li>
+<li><a href="#transform-order"><span>Transform order</span></a></li></ul></li>
 <li><a href="#options"><span>Options</span></a></li>
-<li><a href="#types"><span>Types</span></a></li></ul></li>
-<li><a href="#🆚-vs"><span>🆚 vs </span></a></li>
-<li><a href="#🎯-which-output-format-should-i-use"><span>🎯 <wbr/>Which output format should <wbr/>I use?</span></a></li>
-<li><a href="#🌐-browser-support"><span>🌐 <wbr/>Browser <wbr/>Support</span></a></li>
-<li><a href="#🧪-tests"><span>🧪 <wbr/>Tests</span></a></li>
-<li><a href="#🔄-transform-order"><span>🔄 <wbr/>Transform <wbr/>Order</span></a></li>
-<li><a href="#🏗️-architecture"><span>🏗️ <wbr/>Architecture</span></a></li>
-<li><a href="#📂-project-structure"><span>📂 <wbr/>Project <wbr/>Structure</span></a></li>
-<li><a href="#🤝-related-packages"><span>🤝 <wbr/>Related <wbr/>Packages</span></a></li>
-<li><a href="#🎮-live-demo"><span>🎮 <wbr/>Live <wbr/>Demo</span></a></li>
-<li><a href="#📚-documentation"><span>📚 <wbr/>Documentation</span></a></li>
-<li><a href="#⚡-benchmarks"><span>⚡ <wbr/>Benchmarks</span></a></li>
-<li><a href="#📄-license"><span>📄 <wbr/>License</span></a></li>
-<li><a href="#🤝-contributing-feedback"><span>🤝 <wbr/>Contributing &amp; feedback</span></a></li>
-<li><a href="#🔗-links"><span>🔗 <wbr/>Links</span></a></li></ul></div></details></div>
+<li><a href="#result"><span>Result</span></a></li>
+<li><a href="#errors"><span>Errors</span></a></li>
+<li><a href="#which-output-format-should-i-use"><span>Which output format should <wbr/>I use?</span></a></li>
+<li><a href="#benchmarks"><span>Benchmarks</span></a></li>
+<li><a href="#comparison-vs"><span>Comparison vs </span></a></li>
+<li><a href="#browser-support"><span>Browser support</span></a></li>
+<li><a href="#examples"><span>Examples</span></a></li>
+<li><a href="#documentation"><span>Documentation</span></a></li>
+<li><a href="#contributing-security-and-license"><span>Contributing, security and license</span></a></li></ul></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="modules.html">@gkzlabs/image-compression</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

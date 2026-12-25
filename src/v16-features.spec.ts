@@ -14,7 +14,6 @@ function fakeResult(overrides: Partial<CompressionResult> = {}): CompressionResu
   const blob = new Blob(['x'], { type: 'image/jpeg' });
   const file = new File([blob], 'a.jpg', { type: 'image/jpeg' });
   return {
-    blob,
     file,
     name: 'a.jpg',
     originalSize: 1,
@@ -87,7 +86,7 @@ describe('compressAllSettled()', () => {
     vi.spyOn(svc, 'compress').mockImplementation(async (f) => {
       if (f === badFile) throw new CompressionError('FILE_TOO_LARGE', 'too big');
       if (f === abortFile) throw new DOMException('Aborted', 'AbortError');
-      return fakeResult({ file: f as File, blob: f as Blob });
+      return fakeResult({ file: f as File });
     });
 
     const settled = await svc.compressAllSettled([okFile, badFile, abortFile], {
@@ -266,7 +265,7 @@ describe('colorSpace / backgroundColor wiring', () => {
       quality: 0.95,
     });
     expect(res.mimeType).toBe('image/jpeg');
-    const px = await pixelOf(res.blob);
+    const px = await pixelOf(res.file);
     expect(px[0]).toBeGreaterThan(200);
     expect(px[1]).toBeLessThan(60);
     expect(px[2]).toBeLessThan(60);
@@ -281,7 +280,7 @@ describe('colorSpace / backgroundColor wiring', () => {
       backgroundColor: '#ff0000',
     });
     expect(res.mimeType).toBe('image/webp');
-    const px = await pixelOf(res.blob);
+    const px = await pixelOf(res.file);
     expect(px[3]).toBe(0);
     svc.dispose();
   });

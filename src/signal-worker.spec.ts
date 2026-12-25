@@ -14,7 +14,23 @@
 import { describe, it, expect } from 'vitest';
 import { wrap } from './rpc';
 import { ImageCompression } from './service';
-import type { CompressionOptions } from './types';
+import type { CompressionOptions, DeviceCapabilities } from './types';
+
+const caps: DeviceCapabilities = {
+  hasWebCodecs: true,
+  hasImageDecoder: true,
+  hasVideoEncoder: true,
+  hasOffscreenCanvas: true,
+  hasWorker: true,
+  hasCreateImageBitmap: true,
+  hasCanvas2D: true,
+  supportsHEIC: false,
+  hardwareConcurrency: 4,
+  deviceMemory: 4,
+  saveData: false,
+  effectiveType: '4g',
+  tier: 'high',
+};
 
 /** Fake Worker whose postMessage structured-clones (like the browser) then replies. */
 function makeCloneCheckingWorker(received: unknown[]) {
@@ -57,7 +73,11 @@ describe('v1.1.1: AbortSignal is stripped before worker postMessage', () => {
       makeCloneCheckingWorker(received) as unknown as Worker,
     );
     const svc = new ImageCompression();
-    (svc as unknown as { getWorker: () => Promise<unknown> }).getWorker = async () => workerApi;
+    (svc as unknown as { createPooledWorker: () => unknown }).createPooledWorker = () => ({
+      proxy: workerApi,
+      raw: {},
+      terminate: () => {},
+    });
 
     const file = new File([new Uint8Array([1, 2, 3])], 't.jpg', { type: 'image/jpeg' });
     const options: CompressionOptions = {
@@ -70,9 +90,10 @@ describe('v1.1.1: AbortSignal is stripped before worker postMessage', () => {
           f: File,
           o: CompressionOptions,
           p: string,
+          c: DeviceCapabilities,
         ): Promise<unknown>;
       }
-    ).executeWorkerPath(file, options, 'offscreen-worker');
+    ).executeWorkerPath(file, options, 'offscreen-worker', caps);
 
     expect(result).toBeTruthy();
     // The posted RPC args[1] (workerOptions) must NOT contain the signal.
@@ -88,7 +109,11 @@ describe('v1.1.1: AbortSignal is stripped before worker postMessage', () => {
       makeCloneCheckingWorker(received) as unknown as Worker,
     );
     const svc = new ImageCompression();
-    (svc as unknown as { getWorker: () => Promise<unknown> }).getWorker = async () => workerApi;
+    (svc as unknown as { createPooledWorker: () => unknown }).createPooledWorker = () => ({
+      proxy: workerApi,
+      raw: {},
+      terminate: () => {},
+    });
 
     const file = new File([new Uint8Array([4, 5])], 't.jpg', { type: 'image/jpeg' });
     const result = await (
@@ -97,12 +122,14 @@ describe('v1.1.1: AbortSignal is stripped before worker postMessage', () => {
           f: File,
           o: CompressionOptions,
           p: string,
+          c: DeviceCapabilities,
         ): Promise<unknown>;
       }
     ).executeWorkerPath(
       file,
       { signal: new AbortController().signal, format: 'image/webp' },
       'webcodecs-worker',
+      caps,
     );
 
     expect(result).toBeTruthy();
@@ -119,7 +146,11 @@ describe('v1.1.1: AbortSignal is stripped before worker postMessage', () => {
       makeCloneCheckingWorker(received) as unknown as Worker,
     );
     const svc = new ImageCompression();
-    (svc as unknown as { getWorker: () => Promise<unknown> }).getWorker = async () => workerApi;
+    (svc as unknown as { createPooledWorker: () => unknown }).createPooledWorker = () => ({
+      proxy: workerApi,
+      raw: {},
+      terminate: () => {},
+    });
 
     const file = new File([new Uint8Array([9])], 't.jpg', { type: 'image/jpeg' });
     await (
@@ -128,9 +159,10 @@ describe('v1.1.1: AbortSignal is stripped before worker postMessage', () => {
           f: File,
           o: CompressionOptions,
           p: string,
+          c: DeviceCapabilities,
         ): Promise<unknown>;
       }
-    ).executeWorkerPath(file, { quality: 0.7 }, 'offscreen-worker');
+    ).executeWorkerPath(file, { quality: 0.7 }, 'offscreen-worker', caps);
 
     const postedArgs = (received[0] as { args: unknown[] }).args;
     // The workerOptions (args[1]) must carry __path = the executing path.

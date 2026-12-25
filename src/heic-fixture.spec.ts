@@ -304,12 +304,12 @@ describe('HEIC fixture (real .heic file)', () => {
         { maxWidthOrHeight: 320, quality: 0.9 },
       );
 
-      expect(result.blob.size).toBeGreaterThan(0);
+      expect(result.file.size).toBeGreaterThan(0);
       expect(result.width).toBe(320);
       expect(result.height).toBe(240);
       expect(result.originalSize).toBe(heicBytes.length);
 
-      const px = await decodeToPixels(result.blob);
+      const px = await decodeToPixels(result.file);
       expect(px.width).toBe(320);
       expect(px.height).toBe(240);
       expectQuadrants(px, 'end-to-end');

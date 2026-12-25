@@ -14,7 +14,6 @@ function makeResult(): CompressionResult {
   const blob = new Blob(['x'], { type: 'image/jpeg' });
   const file = new File([blob], 'a.jpg', { type: 'image/jpeg' });
   return {
-    blob,
     file,
     name: 'a.jpg',
     originalSize: 1,

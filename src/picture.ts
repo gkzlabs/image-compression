@@ -83,7 +83,7 @@ export async function toPictureSet(
     const result = await svc.compress(input, { ...rest, format });
     return {
       type: format,
-      url: urlFor(result.blob),
+      url: urlFor(result.file),
       bytes: result.compressedSize,
       width: result.width,
       height: result.height,

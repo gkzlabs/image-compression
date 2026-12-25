@@ -226,7 +226,6 @@ describe('target-size ladder surface reuse (v1.6.2)', () => {
     srcCtx.drawImage(bitmap as never, 0, 0);
     const blob = await srcCanvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
     const result: CompressionResult = {
-      blob,
       file: new File([blob], 'noise.jpg', { type: 'image/jpeg' }),
       name: 'noise.jpg',
       originalSize: blob.size,

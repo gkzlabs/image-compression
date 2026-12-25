@@ -11,6 +11,7 @@ import {
 import { DISPOSE_SYMBOL, type MaybeDisposable } from './disposable';
 import { isAnimatedImage, readImageDimensions } from './image-header';
 import { wrap as rpcWrap } from './rpc';
+import { WorkerPool, resolvePoolConfig, type PoolWorkerClient } from './worker-pool';
 import { shrinkToTargetSize } from './target-size';
 import { CompressionError, CompressionErrorCode, extensionForMimeType } from './types';
 import { applyRotation, canEncodeFormat, downscaleInSteps } from './worker-helpers';
@@ -22,6 +23,7 @@ import type {
   CompressionProgress,
   CompressionResult,
   DeviceCapabilities,
+  ImageCompressionConfig,
   ImageWorkerApi,
   OutputFormat,
 } from './types';
@@ -35,8 +37,31 @@ interface RpcDisposable {
   __dispose?: (reason?: Error) => void;
 }
 
+/** v2.0.0: one pooled Worker = raw Worker + RPC proxy + terminate(). */
+interface PooledWorker extends PoolWorkerClient {
+  proxy: ImageWorkerApi & RpcDisposable;
+  raw: Worker;
+}
+
 /** v1.4.0: target-size metadata a path may already carry on its partial result. */
 type TargetSizeMeta = Pick<CompressionResult, 'targetMet' | 'outputQuality' | 'outputScale'>;
+
+/**
+ * Internal output of a single cascade path, before `buildResult()` wraps it
+ * into a public `CompressionResult` (adds `file`, `name`, `path`, timings…).
+ * `blob` is internal only — v2.0.0 removed the public `result.blob` alias.
+ */
+interface PathOutput {
+  blob: Blob;
+  compressedSize?: number;
+  width: number;
+  height: number;
+  mimeType: string;
+  targetMet?: boolean;
+  outputQuality?: number;
+  outputScale?: number;
+  colorSpace?: ColorSpace;
+}
 
 /**
  * v1.4.0: build a target-size metadata object **without undefined keys**, so a
@@ -139,16 +164,13 @@ export interface ImageCompression extends MaybeDisposable {}
  *
  * const svc = new ImageCompression();
  * const result = await svc.compress(file, { quality: 0.85 });
- * // result.blob, result.file, result.name, result.path, etc.
+ * // result.file, result.name, result.path, etc.
  *
  * // Cleanup when done
  * svc.dispose();
  * ```
  */
 export class ImageCompression {
-  /** Idle timeout for the Web Worker (ms). Worker is terminated after this
-   * period of inactivity to free memory. Set to 0 to disable. Default: 30s. */
-  private static readonly WORKER_IDLE_TIMEOUT_MS = 30_000;
   /**
    * v1.5.0: how much of the file the `maxPixels` guard reads. Every supported
    * container (PNG/JPEG/GIF/WebP) declares its dimensions within the first few
@@ -232,21 +254,16 @@ export class ImageCompression {
 
   private capabilities: DeviceCapabilities | null = null;
   private capabilitiesPromise: Promise<DeviceCapabilities> | null = null;
-  private worker: ImageWorkerApi | null = null;
-  private workerPromise: Promise<ImageWorkerApi | null> | null = null;
-  /** Raw Worker reference (for .terminate() cleanup). */
-  private rawWorker: Worker | null = null;
-  /**
-   * RPC proxy for the current worker. Its `__dispose()` settles every in-flight
-   * call; `terminate()` must call it BEFORE killing the worker, otherwise a
-   * `compress()` that is mid-flight when dispose()/terminate() runs never
-   * settles (the pending RPC is dropped with the worker).
-   */
-  private workerProxy: (ImageWorkerApi & RpcDisposable) | null = null;
-  /** Timer for idle-worker cleanup. */
-  private workerIdleTimer: ReturnType<typeof setTimeout> | null = null;
+  /** v2.0.0: tier-sized pool of RPC Workers (lazy-spawn, FIFO queue, idle shrink). */
+  private pool: WorkerPool<PooledWorker> | null = null;
   /** Cache of format-encode support probes (per instance, avoids re-probing) */
   private formatSupportCache = new Map<string, boolean>();
+
+  /**
+   * @param config v2.0.0: optional Worker pool settings
+   *   (`maxWorkers`, `workerIdleTimeoutMs`). Defaults derive from the DeviceTier.
+   */
+  constructor(private readonly config: ImageCompressionConfig = {}) {}
 
   /**
    * Lazy-init: detect capabilities on first call, cache forever.
@@ -369,71 +386,64 @@ export class ImageCompression {
   }
 
   /**
-   * Lazy-init: create Worker on first call, reuse for all subsequent calls.
-   * Returns null if Worker cannot be created.
+   * v2.0.0: lazily build the Worker pool for the detected tier. One pool per
+   * instance; slots are spawned on demand up to the tier cap and shrink when
+   * idle, so a single `compress()` still starts at exactly one Worker.
    */
-  private async getWorker(): Promise<ImageWorkerApi | null> {
-    if (this.worker) {
-      this.resetWorkerIdleTimer();
-      return Promise.resolve(this.worker);
-    }
-    if (this.workerPromise) return this.workerPromise;
-    this.workerPromise = this.createWorker()
-      .then((w) => {
-        this.worker = w;
-        if (w) this.resetWorkerIdleTimer();
-        return w;
-      })
-      .catch((err) => {
-        console.warn('[ImageCompression] worker creation failed:', err);
-        return null;
+  private getPool(caps: DeviceCapabilities): WorkerPool<PooledWorker> {
+    if (!this.pool) {
+      const poolConfig = resolvePoolConfig(caps.tier, caps.hardwareConcurrency, {
+        maxWorkers: this.config.maxWorkers,
+        idleTimeoutMs: this.config.workerIdleTimeoutMs,
       });
-    return this.workerPromise;
+      this.pool = new WorkerPool<PooledWorker>(() => this.createPooledWorker(), poolConfig);
+    }
+    return this.pool;
   }
 
-  /**
-   * Schedule worker termination after WORKER_IDLE_TIMEOUT_MS of inactivity.
-   * Prevents zombie workers in long-lived SPAs that call compress() once
-   * and never again. Reset on every compress() call.
-   */
-  private resetWorkerIdleTimer(): void {
-    if (this.workerIdleTimer) clearTimeout(this.workerIdleTimer);
-    if (ImageCompression.WORKER_IDLE_TIMEOUT_MS <= 0) return;
-    this.workerIdleTimer = setTimeout(() => {
-      // Silent idle shutdown — user is done, free memory
-      this.terminate();
-    }, ImageCompression.WORKER_IDLE_TIMEOUT_MS);
-  }
-
-  private async createWorker(): Promise<ImageWorkerApi | null> {
-    // Verify worker context will have what we need
-    if (typeof Worker === 'undefined') return null;
-    try {
-      const worker = resolveWorker();
-      if (!worker) return null;
-      // A worker URL that 404s (or a worker that dies while loading) fails
-      // ASYNCHRONOUSLY: `new Worker()` succeeds, then an `error` event fires.
-      // rpc.ts rejects every pending call when that happens (no more hanging
-      // compress() promises); here we drop the dead worker so the next call
-      // re-resolves instead of reusing a broken one, and the cascade can
-      // continue on `canvas-main`.
-      worker.addEventListener('error', () => {
-        console.warn(
-          '[ImageCompression] worker failed to load or crashed — dropping it (cascade continues on the main thread)',
-        );
-        this.terminate();
-      });
-      // Keep raw reference so terminate() can actually kill the worker
-      this.rawWorker = worker;
-      const proxy = rpcWrap<ImageWorkerApi>(worker);
-      // Remember the proxy so terminate() can settle in-flight calls before
-      // killing the worker (terminate() alone drops pending RPCs → hang).
-      this.workerProxy = proxy as ImageWorkerApi & RpcDisposable;
-      return proxy;
-    } catch (err) {
-      console.warn('[ImageCompression] failed to spawn worker:', err);
-      return null;
+  /** Spawn one Worker + RPC proxy for the pool. Throws WORKER_INIT_FAILED. */
+  private createPooledWorker(): PooledWorker {
+    if (typeof Worker === 'undefined') {
+      throw new CompressionError('WORKER_INIT_FAILED', 'Web Workers are not available');
     }
+    const raw = resolveWorker();
+    if (!raw) {
+      throw new CompressionError('WORKER_INIT_FAILED', 'Worker script URL could not be resolved');
+    }
+    const proxy = rpcWrap<ImageWorkerApi>(raw) as ImageWorkerApi & RpcDisposable;
+    const client: PooledWorker = {
+      proxy,
+      raw,
+      terminate: (reason?: Error): void => {
+        try {
+          proxy.__dispose?.(
+            reason ?? new CompressionError('ABORTED', 'Worker terminated by ImageCompression'),
+          );
+        } catch {
+          // ignore — the worker may already be gone
+        }
+        try {
+          raw.terminate();
+        } catch {
+          // ignore
+        }
+      },
+    };
+    // A 404/parse error fires asynchronously after `new Worker()` succeeds.
+    // Settle pending RPCs as WORKER_INIT_FAILED so the pool evicts the slot
+    // and the cascade can continue on `canvas-main`.
+    raw.addEventListener('error', () => {
+      console.warn(
+        '[ImageCompression] worker failed to load or crashed — evicting slot (cascade continues on the main thread)',
+      );
+      proxy.__dispose?.(new CompressionError('WORKER_INIT_FAILED', 'Worker failed to load or crashed'));
+    });
+    raw.addEventListener('messageerror', () => {
+      proxy.__dispose?.(
+        new CompressionError('WORKER_INIT_FAILED', 'Worker message could not be deserialized'),
+      );
+    });
+    return client;
   }
 
   /**
@@ -473,16 +483,17 @@ export class ImageCompression {
       // (Comlink mis-config, broken worker URL, etc.) we just return null
       // and the caller stays on main-thread caps. Since this is fire-and-forget
       // background, a longer timeout would just block the next call.
-      const probePromise = (async () => {
-        const worker = await this.getWorker();
-        if (!worker) return null;
+      const caps = this.capabilities;
+      if (!caps) return null;
+      const pool = this.getPool(caps);
+      const probePromise = pool.execute(async (client) => {
         // Run both probes in parallel — they're independent.
-        const [caps, roundtripOk] = await Promise.all([
-          worker.getWorkerCapabilities(),
-          worker.probeWorkerPath().catch(() => false),
+        const [workerCaps, roundtripOk] = await Promise.all([
+          client.proxy.getWorkerCapabilities(),
+          client.proxy.probeWorkerPath().catch(() => false),
         ]);
-        return { ...caps, roundtripOk };
-      })();
+        return { ...workerCaps, roundtripOk };
+      });
       const timeoutPromise = new Promise<null>((resolve) =>
         setTimeout(() => resolve(null), 1000),
       );
@@ -1123,14 +1134,14 @@ export class ImageCompression {
     options: CompressionOptions,
     caps: DeviceCapabilities,
     preDecodedBitmap?: ImageBitmap | null,
-  ): Promise<Omit<CompressionResult, 'originalSize' | 'path' | 'durationMs' | 'tier' | 'file' | 'name'> | null> {
+  ): Promise<PathOutput | null> {
     // Tag the options with the actual path so the worker can include it
     // in its progress events. Cleaner than passing a separate parameter.
     const optionsWithPath: CompressionOptions = { ...options, __path: path };
     switch (path) {
       case 'webcodecs-worker':
       case 'offscreen-worker':
-        return this.executeWorkerPath(file, optionsWithPath, path, preDecodedBitmap ?? undefined);
+        return this.executeWorkerPath(file, optionsWithPath, path, caps, preDecodedBitmap ?? undefined);
 
       case 'canvas-main':
         return this.executeCanvasMainPath(file, options, caps, preDecodedBitmap ?? null);
@@ -1150,8 +1161,9 @@ export class ImageCompression {
     file: File | Blob,
     options: CompressionOptions,
     path: CompressionPath,
+    caps: DeviceCapabilities,
     preDecodedBitmap?: ImageBitmap,
-  ): Promise<Omit<CompressionResult, 'originalSize' | 'path' | 'durationMs' | 'tier' | 'file' | 'name'> | null> {
+  ): Promise<PathOutput | null> {
     // v0.11.0: rpcWrap() serializes function args to CallbackRefs automatically,
     // so onProgress is passed as a plain top-level function arg (it travels
     // as { __callbackId } over postMessage; the worker resolves it back).
@@ -1177,27 +1189,26 @@ export class ImageCompression {
       // HEIC when the browser has no native ImageDecoder.
       ...(heic2anyUrl ? { __heic2anyUrl: heic2anyUrl } : {}),
     };
-    // Stage 2: Load worker (if not already cached)
-    if (!this.worker) {
+    // Stage 2: acquire a pooled Worker (lazy-spawn up to the tier cap).
+    const pool = this.getPool(caps);
+    if (pool.activeCount === 0) {
       onProgress?.({ stage: 'loading-worker', percent: 10, path, message: `Loading worker (${path})...` });
     }
-    const worker = await this.getWorker();
-    if (!worker) {
-      // Ownership of the pre-decoded bitmap moved to this call — release it.
-      preDecodedBitmap?.close();
-      return null;
-    }
-    // Pause the idle-shutdown timer while the worker is busy: the timer is
-    // armed at getWorker() time, so a call longer than the idle timeout would
-    // otherwise have its own worker terminated mid-flight.
-    this.suspendWorkerIdleTimer();
+    let transferred = false;
     try {
       // v1.6.3: a pre-decoded HEIC bitmap travels as the 4th argument; rpc.ts
       // puts it in the postMessage transfer list (zero-copy, detaches here).
+      // v2.0.0: each task runs on its own busy slot — durationMs reflects the
+      // actual encode, not queue wait. Queued tasks honour options.signal.
+      const outcome = await pool.execute(async (client) => {
+        transferred = preDecodedBitmap !== undefined;
+        const r = preDecodedBitmap
+          ? await client.proxy.compress(file, workerOptions, onProgress, preDecodedBitmap)
+          : await client.proxy.compress(file, workerOptions, onProgress);
+        return r;
+      }, signal);
       const { blob, width, height, mimeType, targetMet, outputQuality, outputScale, colorSpace } =
-        preDecodedBitmap
-          ? await worker.compress(file, workerOptions, onProgress, preDecodedBitmap)
-          : await worker.compress(file, workerOptions, onProgress);
+        outcome;
       return {
         blob,
         compressedSize: blob.size,
@@ -1210,8 +1221,16 @@ export class ImageCompression {
         // whether the budget was met — carried up so the result can expose it.
         ...metaWith({ targetMet, outputQuality, outputScale }),
       };
-    } finally {
-      if (this.worker) this.resetWorkerIdleTimer();
+    } catch (err) {
+      // Ownership of an un-transferred pre-decoded bitmap stays with this call.
+      if (preDecodedBitmap && !transferred) {
+        try {
+          preDecodedBitmap.close();
+        } catch {
+          // already detached/closed
+        }
+      }
+      throw err;
     }
   }
 
@@ -1224,9 +1243,10 @@ export class ImageCompression {
     options: CompressionOptions,
     caps: DeviceCapabilities,
     preDecodedBitmap?: ImageBitmap | null,
-  ): Promise<Omit<CompressionResult, 'originalSize' | 'path' | 'durationMs' | 'tier' | 'file' | 'name'> | null> {
+  ): Promise<PathOutput | null> {
     const {
-      maxWidthOrHeight = 2048,
+      // v2.0.0: no implicit max dimension — omitted keeps original dimensions.
+      maxWidthOrHeight,
       quality = 0.85,
       format = 'image/jpeg',
       width,
@@ -1339,7 +1359,11 @@ export class ImageCompression {
         }
       }
       needsResize = targetW !== outWidth || targetH !== outHeight;
-    } else if (maxWidthOrHeight > 0 && (outWidth > maxWidthOrHeight || outHeight > maxWidthOrHeight)) {
+    } else if (
+      maxWidthOrHeight !== undefined &&
+      maxWidthOrHeight > 0 &&
+      (outWidth > maxWidthOrHeight || outHeight > maxWidthOrHeight)
+    ) {
       // v1.0.2: maxWidthOrHeight <= 0 means "no resize" — guard prevents
       // targetW=0 → canvas 0x0 → encode failure. Only resize when > 0.
       const ratio = outWidth / outHeight;
@@ -1533,7 +1557,7 @@ export class ImageCompression {
     // Stage 2a: decode the compressed output
     let bitmap: ImageBitmap;
     try {
-      bitmap = await decodeImageBitmap(result.blob, colorSpace);
+      bitmap = await decodeImageBitmap(result.file, colorSpace);
     } catch (err) {
       // Decode failed — return original result with a warning.
       // We don't fail the whole compress() because the user did get
@@ -1698,7 +1722,7 @@ export class ImageCompression {
     // Decode the compressed output once; reuse for every ladder step.
     let bitmap: ImageBitmap;
     try {
-      bitmap = await decodeImageBitmap(result.blob, colorSpace);
+      bitmap = await decodeImageBitmap(result.file, colorSpace);
     } catch (err) {
       console.warn('[ImageCompression] reachTargetSize: failed to decode output blob', err);
       return result;
@@ -2016,7 +2040,6 @@ export class ImageCompression {
         originalFile.name.replace(/\.[^./\\]+$/, '') + extensionForMimeType(mimeType) !== blob.name;
       if (!needsRename) {
         return {
-          blob,
           file: blob,
           name: blob.name,
           originalSize,
@@ -2055,7 +2078,6 @@ export class ImageCompression {
     );
 
     return {
-      blob: file,
       file,
       name: file.name,
       originalSize,
@@ -2098,38 +2120,10 @@ export class ImageCompression {
    * Safe to call multiple times.
    */
   terminate(): void {
-    if (this.workerIdleTimer) {
-      clearTimeout(this.workerIdleTimer);
-      this.workerIdleTimer = null;
-    }
-    // Settle in-flight RPCs BEFORE killing the worker. `Worker.terminate()` by
-    // itself drops every pending call on the floor: the promise never settles,
-    // so `await compress()` hangs forever when dispose()/terminate() is called
-    // while a large image is still encoding. The rejection lets the cascade
-    // fall through (canvas-main) or the caller see an explicit error.
-    this.workerProxy?.__dispose?.(
-      new CompressionError('ABORTED', 'Worker terminated by ImageCompression.terminate()'),
-    );
-    this.workerProxy = null;
-    if (this.rawWorker) {
-      this.rawWorker.terminate(); // Kill the OS worker — frees memory
-      this.rawWorker = null;
-    }
-    this.worker = null;
-    this.workerPromise = null;
-  }
-
-  /**
-   * Stop the idle-shutdown timer for the duration of a worker call.
-   * Without this, a compression that takes longer than
-   * WORKER_IDLE_TIMEOUT_MS (30s — plausible for a 50MP photo on a slow phone)
-   * would have its own worker killed mid-flight by the idle timer.
-   */
-  private suspendWorkerIdleTimer(): void {
-    if (this.workerIdleTimer) {
-      clearTimeout(this.workerIdleTimer);
-      this.workerIdleTimer = null;
-    }
+    // v2.0.0: pool.dispose() rejects queued tasks, settles in-flight RPCs with
+    // ABORTED (so `await compress()` never hangs) and terminates every Worker.
+    this.pool?.dispose();
+    this.pool = null;
   }
 
   /**

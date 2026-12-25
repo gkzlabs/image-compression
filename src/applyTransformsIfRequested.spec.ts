@@ -50,7 +50,6 @@ function makeResult(
   path: CompressionPath = 'webcodecs-worker',
 ): CompressionResult {
   return {
-    blob,
     file: blob instanceof File ? blob : new File([blob], 'result.jpg', { type: blob.type }),
     name: 'result.jpg',
     originalSize: blob.size * 2,
@@ -120,10 +119,9 @@ describe('v0.10.9 Compress-then-Transform (static helper)', () => {
       const blob = makeJpegBlob(200, 100);
       const result = makeResult(blob, 200, 100);
       const out = await ImageCompression.applyTransformsIfRequested(result, { rotate: 90 });
-      console.log('rotate=90 result:', { width: out.width, height: out.height, size: out.blob.size });
       expect(out.width).toBe(100);
       expect(out.height).toBe(200);
-      expect(out.blob.size).toBeGreaterThan(0);
+      expect(out.file.size).toBeGreaterThan(0);
       expect(out.mimeType).toBe('image/jpeg');
     });
 
@@ -232,7 +230,7 @@ describe('v0.10.9 Compress-then-Transform (static helper)', () => {
       const result = makeResult(blob, 120, 80);
       const out = await ImageCompression.applyTransformsIfRequested(result, { rotate: 180 });
       // Pixels flipped, even if dims unchanged → blob should differ
-      expect(out.blob).not.toBe(blob);
+      expect(out.file).not.toBe(blob);
     });
   });
 
