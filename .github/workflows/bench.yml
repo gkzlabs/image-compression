@@ -73,7 +73,12 @@ jobs:
           git commit -m "chore(bench): update results ($DATE)"
           # main may have moved while we ran — integrate it before pushing.
           git pull --rebase origin main
-          git push --force-with-lease origin "$BRANCH"
+          # Refresh origin/<branch> first: a fixed automation branch can be
+          # updated by another run between checkout and push, which makes a
+          # bare --force-with-lease fail with "stale info". Explicit lease on
+          # the freshly fetched ref still protects against concurrent pushes.
+          git fetch origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" || true
+          git push --force-with-lease="refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" origin "$BRANCH"
           if [ -n "$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')" ]; then
             echo "PR for $BRANCH already open — branch updated"
           else
