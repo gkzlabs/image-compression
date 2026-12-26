@@ -1,6 +1,6 @@
 {
   "name": "@gkzlabs/image-compression",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Browser image compression with WebCodecs, OffscreenCanvas & Workers. AVIF, WebP, JPEG, PNG, HEIC. Zero dependencies.",
   "author": "gkzlabs",
   "repository": {

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-26
+
+### Fixed
+
+- **`compressAll()` / `compressAll$()` `maxConcurrency: NaN` hang** — batch concurrency now resolves through the shared `resolveConcurrency()` helper (`src/concurrency.ts`), used by `compressAll()`, `compressAllSettled()` and `compressAll$()`. Missing / `NaN` / non-number bounds fall back to default `2` (unchanged); `0` / negative / `Infinity` remain unlimited; fractional positive values floor with minimum 1.
+- **Rejected format-support probes no longer stick in the shared cache** — `formatIsSupported()` evicts its own entry if the probe promise rejects, so a later call can retry.
+
+### Performance
+
+- **Target-size ladder reuses the initial base-quality encode** — the Worker's initial encode blob is passed as `initialBase` into `shrinkToTargetSize()` (and the main-thread `reachTargetSize()` path passes `result.file`), removing one duplicate encode per compression. Bench `maxsize` (Chrome 159, Apple M4 10 cores): medium-1500x1000 `53.3 → 40.0 ms` (−25.0%), large-4000x3000 `111.3 → 98.2 ms` (−11.8%); output bytes unchanged. The reused initial blob is also counted in `lowestFailed` when every ladder probe fails.
+- **Shared format-support cache** — module-level cache shared across `ImageCompression` instances (reset by `resetCapabilitiesCache()`), with an in-flight Promise deduping concurrent misses (2 parallel calls now probe once).
+
+### Tests
+
+- Pixel-parity coverage for `initialBase` reuse: transparent PNG → JPEG + sharpen + backgroundColor + mirror + `maxSizeMB` vs no `maxSizeMB` (byte-identical), worker and main-thread paths, in Chromium smoke + Firefox/WebKit matrix.
+- Concurrency boundary tests for `resolveConcurrency()` (`Infinity`, negative, fractional, `total=0`) and `compressAll$` NaN / null / non-number handling.
+
 ### Changed
 
 - **Benchmark dashboard (docs/bench)** — single median bar per path with value labels (best time in tooltip + Raw data table), path-color legend, data-driven Path verdict (winners per fixture from the current run; notes the `canvas-main` main-thread trade-off), top navigation to Live demo / GitHub / npm, SVG icons instead of emoji, and machine context (`arch · cores · CPU model`) beside the browser.
