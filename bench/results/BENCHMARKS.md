@@ -2,8 +2,8 @@
 
 > **TL;DR**
 >
-> - Compress a **4.14 MB** JPEG in **76.2 ms** on Chrome/159.0.8154.113 (`canvas-main` path).
-> - **`canvas-main`** is the fastest on this hardware (76.2 ms).
+> - Compress a **4.14 MB** JPEG in **199.1 ms** on Chrome/160.0.8195.19 (`webcodecs-worker` path).
+> - **`webcodecs-worker`** is **1.00× faster than `offscreen-worker`** on the largest fixture.
 > - On modern browsers all 3 paths finish in well under 100ms — the real win is **universal compatibility** (works on every browser, no polyfill needed).
 >
 > [Live interactive dashboard](https://gkzlabs.github.io/image-compression/bench/)
@@ -21,11 +21,11 @@ When to use which path (the cascade picks automatically, but you can force by di
 
 > **Reading the timings:** on small single images `canvas-main` can win by a few milliseconds because there is no worker hand-off, but it blocks the main thread (janky UI). Worker paths trade that tiny overhead for 0 ms main-thread blocking and parallel throughput via the v2.0.0 Worker Pool when compressing a batch.
 
-**Library version:** `@gkzlabs/image-compression@2.0.0`
-**Browser:** Chrome/159.0.8154.113
-**Machine:** arm64 · 10 cores (Apple M4) · darwin
-**Run at:** 2026-12-25T22:34:23.555Z
-**Iterations per fixture:** 5 (median reported, with 1 warmup)
+**Library version:** `@gkzlabs/image-compression@2.1.0`
+**Browser:** Chrome/160.0.8195.19
+**Machine:** x64 · 4 cores (AMD EPYC 7763 64-Core Processor) · linux
+**Run at:** 2026-12-26T17:01:02.228Z
+**Iterations per fixture:** 10 (median reported, with 1 warmup)
 
 The library uses a 4-path cascade: `webcodecs-worker` → `offscreen-worker` → `canvas-main` → `server-fallback`. To compare paths, we launch headless Chrome three times with progressive feature disabling, forcing the cascade to fall back to a different path each time:
 
@@ -39,72 +39,72 @@ The library uses a 4-path cascade: `webcodecs-worker` → `offscreen-worker` →
 
 | Config | Actual path | Time (median) | Time (best) | Output | Saved |
 | --- | --- | --- | --- | --- | --- |
-| `full` | `webcodecs-worker` | 25.3 ms | 24.0 ms | 448.8 KB | 18.8% |
-| `no-webcodecs` | `offscreen-worker` | 25.3 ms | 24.1 ms | 448.8 KB | 18.8% |
-| `no-workers` | `canvas-main` | 20.2 ms | 19.9 ms | 448.8 KB | 18.8% |
+| `full` | `webcodecs-worker` | 44.3 ms | 43.7 ms | 448.8 KB | 18.8% |
+| `no-webcodecs` | `offscreen-worker` | 44.5 ms | 43.8 ms | 448.8 KB | 18.8% |
+| `no-workers` | `canvas-main` | 36.2 ms | 35.7 ms | 448.8 KB | 18.8% |
 
 <svg viewBox="0 0 730 104" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" role="img" aria-label="Benchmark: medium-1500x1000.jpg">
   <line x1="160.0" y1="4" x2="160.0" y2="100" stroke="#30363d" stroke-width="0.5" stroke-dasharray="2,2"/>
   <text x="160.0" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">0 ms</text>
   <line x1="277.5" y1="4" x2="277.5" y2="100" stroke="#30363d" stroke-width="0.5" stroke-dasharray="2,2"/>
-  <text x="277.5" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">6 ms</text>
+  <text x="277.5" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">11 ms</text>
   <line x1="395.0" y1="4" x2="395.0" y2="100" stroke="#30363d" stroke-width="0.5" stroke-dasharray="2,2"/>
-  <text x="395.0" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">13 ms</text>
+  <text x="395.0" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">22 ms</text>
   <line x1="512.5" y1="4" x2="512.5" y2="100" stroke="#30363d" stroke-width="0.5" stroke-dasharray="2,2"/>
-  <text x="512.5" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">19 ms</text>
+  <text x="512.5" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">33 ms</text>
   <line x1="630.0" y1="4" x2="630.0" y2="100" stroke="#30363d" stroke-width="0.5" stroke-dasharray="2,2"/>
-  <text x="630.0" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">25 ms</text>
+  <text x="630.0" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">45 ms</text>
   <text x="152" y="20" text-anchor="end" fill="#f1f5ff" font-weight="700">canvas-main</text>
-  <rect x="160" y="10" width="375.3" height="18" fill="#7aa2ff" rx="3" opacity="1"/>
-  <text x="541.2569168745968" y="23" fill="#5dd39e" font-weight="700">20.2 ms ⚡</text>
-  <text x="152" y="52" text-anchor="end" fill="#cbd5ff" font-weight="500">offscreen-worker</text>
-  <rect x="160" y="42" width="470.0" height="18" fill="#9c7cff" rx="3" opacity="0.85"/>
-  <text x="635.99999972318" y="55" fill="#cbd5ff" font-weight="500">25.3 ms</text>
-  <text x="152" y="84" text-anchor="end" fill="#cbd5ff" font-weight="500">webcodecs-worker</text>
-  <rect x="160" y="74" width="470.0" height="18" fill="#61DAFB" rx="3" opacity="0.85"/>
-  <text x="636" y="87" fill="#cbd5ff" font-weight="500">25.3 ms</text>
+  <rect x="160" y="10" width="382.3" height="18" fill="#7aa2ff" rx="3" opacity="1"/>
+  <text x="548.3370786516546" y="23" fill="#5dd39e" font-weight="700">36.2 ms ⚡</text>
+  <text x="152" y="52" text-anchor="end" fill="#cbd5ff" font-weight="500">webcodecs-worker</text>
+  <rect x="160" y="42" width="467.9" height="18" fill="#61DAFB" rx="3" opacity="0.85"/>
+  <text x="633.887640449469" y="55" fill="#cbd5ff" font-weight="500">44.3 ms</text>
+  <text x="152" y="84" text-anchor="end" fill="#cbd5ff" font-weight="500">offscreen-worker</text>
+  <rect x="160" y="74" width="470.0" height="18" fill="#9c7cff" rx="3" opacity="0.85"/>
+  <text x="636" y="87" fill="#cbd5ff" font-weight="500">44.5 ms</text>
 </svg>
 
 ### Fixture: `large-4000x3000.jpg`
 
 | Config | Actual path | Time (median) | Time (best) | Output | Saved |
 | --- | --- | --- | --- | --- | --- |
-| `full` | `webcodecs-worker` | 81.7 ms | 80.7 ms | 406.9 KB | 90.4% |
-| `no-webcodecs` | `offscreen-worker` | 82.1 ms | 80.6 ms | 406.9 KB | 90.4% |
-| `no-workers` | `canvas-main` | 76.2 ms | 70.4 ms | 406.9 KB | 90.4% |
+| `full` | `webcodecs-worker` | 199.1 ms | 196.5 ms | 414.2 KB | 90.2% |
+| `no-webcodecs` | `offscreen-worker` | 199.2 ms | 195.8 ms | 414.2 KB | 90.2% |
+| `no-workers` | `canvas-main` | 199.2 ms | 192.4 ms | 414.2 KB | 90.2% |
 
 <svg viewBox="0 0 730 104" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" role="img" aria-label="Benchmark: large-4000x3000.jpg">
   <line x1="160.0" y1="4" x2="160.0" y2="100" stroke="#30363d" stroke-width="0.5" stroke-dasharray="2,2"/>
   <text x="160.0" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">0 ms</text>
   <line x1="277.5" y1="4" x2="277.5" y2="100" stroke="#30363d" stroke-width="0.5" stroke-dasharray="2,2"/>
-  <text x="277.5" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">21 ms</text>
+  <text x="277.5" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">50 ms</text>
   <line x1="395.0" y1="4" x2="395.0" y2="100" stroke="#30363d" stroke-width="0.5" stroke-dasharray="2,2"/>
-  <text x="395.0" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">41 ms</text>
+  <text x="395.0" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">100 ms</text>
   <line x1="512.5" y1="4" x2="512.5" y2="100" stroke="#30363d" stroke-width="0.5" stroke-dasharray="2,2"/>
-  <text x="512.5" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">62 ms</text>
+  <text x="512.5" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">149 ms</text>
   <line x1="630.0" y1="4" x2="630.0" y2="100" stroke="#30363d" stroke-width="0.5" stroke-dasharray="2,2"/>
-  <text x="630.0" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">82 ms</text>
-  <text x="152" y="20" text-anchor="end" fill="#f1f5ff" font-weight="700">canvas-main</text>
-  <rect x="160" y="10" width="436.2" height="18" fill="#7aa2ff" rx="3" opacity="1"/>
-  <text x="602.2241169793034" y="23" fill="#5dd39e" font-weight="700">76.2 ms ⚡</text>
-  <text x="152" y="52" text-anchor="end" fill="#cbd5ff" font-weight="500">webcodecs-worker</text>
-  <rect x="160" y="42" width="467.7" height="18" fill="#61DAFB" rx="3" opacity="0.85"/>
-  <text x="633.7101096734285" y="55" fill="#cbd5ff" font-weight="500">81.7 ms</text>
-  <text x="152" y="84" text-anchor="end" fill="#cbd5ff" font-weight="500">offscreen-worker</text>
-  <rect x="160" y="74" width="470.0" height="18" fill="#9c7cff" rx="3" opacity="0.85"/>
-  <text x="636" y="87" fill="#cbd5ff" font-weight="500">82.1 ms</text>
+  <text x="630.0" y="103" text-anchor="middle" fill="#6e83b8" font-size="10">199 ms</text>
+  <text x="152" y="20" text-anchor="end" fill="#f1f5ff" font-weight="700">webcodecs-worker</text>
+  <rect x="160" y="10" width="469.8" height="18" fill="#61DAFB" rx="3" opacity="1"/>
+  <text x="635.764056224903" y="23" fill="#5dd39e" font-weight="700">199.1 ms ⚡</text>
+  <text x="152" y="52" text-anchor="end" fill="#cbd5ff" font-weight="500">offscreen-worker</text>
+  <rect x="160" y="42" width="470.0" height="18" fill="#9c7cff" rx="3" opacity="0.85"/>
+  <text x="636" y="55" fill="#cbd5ff" font-weight="500">199.2 ms</text>
+  <text x="152" y="84" text-anchor="end" fill="#cbd5ff" font-weight="500">canvas-main</text>
+  <rect x="160" y="74" width="470.0" height="18" fill="#7aa2ff" rx="3" opacity="0.85"/>
+  <text x="636" y="87" fill="#cbd5ff" font-weight="500">199.2 ms</text>
 </svg>
 
 ## Speedup vs canvas-main
 
 | Fixture | Path | Median | Speedup |
 | --- | --- | --- | --- |
-| medium-1500x1000.jpg | `webcodecs-worker` | 25.3 ms | **0.80×** |
-| large-4000x3000.jpg | `webcodecs-worker` | 81.7 ms | **0.93×** |
-| medium-1500x1000.jpg | `offscreen-worker` | 25.3 ms | **0.80×** |
-| large-4000x3000.jpg | `offscreen-worker` | 82.1 ms | **0.93×** |
-| medium-1500x1000.jpg | `canvas-main` | 20.2 ms | **1.00×** |
-| large-4000x3000.jpg | `canvas-main` | 76.2 ms | **1.00×** |
+| medium-1500x1000.jpg | `webcodecs-worker` | 44.3 ms | **0.82×** |
+| large-4000x3000.jpg | `webcodecs-worker` | 199.1 ms | **1.00×** |
+| medium-1500x1000.jpg | `offscreen-worker` | 44.5 ms | **0.81×** |
+| large-4000x3000.jpg | `offscreen-worker` | 199.2 ms | **1.00×** |
+| medium-1500x1000.jpg | `canvas-main` | 36.2 ms | **1.00×** |
+| large-4000x3000.jpg | `canvas-main` | 199.2 ms | **1.00×** |
 
 ## Output size by format
 
@@ -126,9 +126,9 @@ Same fixture, same quality (0.85), same max dimension (2048) — only the output
 
 | Requested format | Actual output | Size | vs JPEG |
 | --- | --- | --- | --- |
-| image/jpeg | image/jpeg | 406.9 KB | 0.0% |
-| image/webp | image/webp | 381.0 KB | 6.4% |
-| image/avif | `image/avif` → image/webp | 381.0 KB | 6.4% |
+| image/jpeg | image/jpeg | 414.2 KB | 0.0% |
+| image/webp | image/webp | 396.7 KB | 4.2% |
+| image/avif | `image/avif` → image/webp | 396.7 KB | 4.2% |
 
 ## Feature comparison (v1.1.0)
 
@@ -138,12 +138,12 @@ Same fixtures, different option combinations — isolates the cost of each new f
 
 | Scenario | Path | Median | Output | vs baseline (time) | vs baseline (size) |
 | --- | --- | --- | --- | --- | --- |
-| Baseline (q0.85, ≤2048px, cascade) | `webcodecs-worker` | 24.0 ms | 448.8 KB | — | — |
-| canvas-main baseline (no sharpen) | `canvas-main` | 19.9 ms | 448.8 KB | 0.83× (-4.1 ms) | 0.0% |
-| canvas-main + sharpen 0.3 | `canvas-main` | 25.9 ms | 424.2 KB | 1.08× (+1.9 ms) | 5.5% |
-| WebP (q0.85) | `webcodecs-worker` | 123.8 ms | 394.4 KB | 5.16× (+99.8 ms) | 12.1% |
-| WebP + qualityBoost | `webcodecs-worker` | 142.0 ms | 656.8 KB | 5.92× (+118.0 ms) | -46.4% |
-| maxSizeMB: 0.4 (target-size mode) | `webcodecs-worker` | 53.3 ms | 406.3 KB | 2.22× (+29.3 ms) | 9.5% |
+| Baseline (q0.85, ≤2048px, cascade) | `webcodecs-worker` | 44.0 ms | 448.8 KB | — | — |
+| canvas-main baseline (no sharpen) | `canvas-main` | 35.5 ms | 448.8 KB | 0.81× (-8.5 ms) | 0.0% |
+| canvas-main + sharpen 0.3 | `canvas-main` | 61.3 ms | 438.8 KB | 1.39× (+17.3 ms) | 2.2% |
+| WebP (q0.85) | `webcodecs-worker` | 233.0 ms | 394.4 KB | 5.30× (+189.0 ms) | 12.1% |
+| WebP + qualityBoost | `webcodecs-worker` | 265.7 ms | 656.8 KB | 6.04× (+221.7 ms) | -46.4% |
+| maxSizeMB: 0.4 (target-size mode) | `webcodecs-worker` | 79.1 ms | 406.3 KB | 1.80× (+35.1 ms) | 9.5% |
 
 _Note: `sharpen` only applies on the `canvas-main` path (workers don't sharpen). On builds before v1.1.0 the `sharpen`/`qualityBoost` scenarios are no-ops (options ignored), so they report the un-featured baseline — exactly the "feature on vs off" comparison._
 
@@ -151,12 +151,12 @@ _Note: `sharpen` only applies on the `canvas-main` path (workers don't sharpen).
 
 | Scenario | Path | Median | Output | vs baseline (time) | vs baseline (size) |
 | --- | --- | --- | --- | --- | --- |
-| Baseline (q0.85, ≤2048px, cascade) | `webcodecs-worker` | 84.9 ms | 406.9 KB | — | — |
-| canvas-main baseline (no sharpen) | `canvas-main` | 80.1 ms | 406.9 KB | 0.94× (-4.8 ms) | 0.0% |
-| canvas-main + sharpen 0.3 | `canvas-main` | 72.4 ms | 406.9 KB | 0.85× (-12.5 ms) | 0.0% |
-| WebP (q0.85) | `webcodecs-worker` | 249.3 ms | 381.0 KB | 2.94× (+164.4 ms) | 6.4% |
-| WebP + qualityBoost | `webcodecs-worker` | 294.1 ms | 871.3 KB | 3.46× (+209.2 ms) | -114.1% |
-| maxSizeMB: 0.4 (target-size mode) | `webcodecs-worker` | 111.3 ms | 406.9 KB | 1.31× (+26.4 ms) | 0.0% |
+| Baseline (q0.85, ≤2048px, cascade) | `webcodecs-worker` | 199.7 ms | 414.2 KB | — | — |
+| canvas-main baseline (no sharpen) | `canvas-main` | 192.1 ms | 414.2 KB | 0.96× (-7.6 ms) | 0.0% |
+| canvas-main + sharpen 0.3 | `canvas-main` | 294.4 ms | 414.2 KB | 1.47× (+94.7 ms) | 0.0% |
+| WebP (q0.85) | `webcodecs-worker` | 535.0 ms | 396.7 KB | 2.68× (+335.3 ms) | 4.2% |
+| WebP + qualityBoost | `webcodecs-worker` | 613.6 ms | 885.1 KB | 3.07× (+413.9 ms) | -113.7% |
+| maxSizeMB: 0.4 (target-size mode) | `webcodecs-worker` | 259.3 ms | 371.5 KB | 1.30× (+59.6 ms) | 10.3% |
 
 _Note: `sharpen` only applies on the `canvas-main` path (workers don't sharpen). On builds before v1.1.0 the `sharpen`/`qualityBoost` scenarios are no-ops (options ignored), so they report the un-featured baseline — exactly the "feature on vs off" comparison._
 
@@ -168,21 +168,31 @@ _Note: `sharpen` only applies on the `canvas-main` path (workers don't sharpen).
 
 | Run | Path | Time | Ratio |
 | --- | --- | --- | --- |
-| 1 | `webcodecs-worker` | 28.9 ms | 18.8% |
-| 2 | `webcodecs-worker` | 29.3 ms | 18.8% |
-| 3 | `webcodecs-worker` | 25.3 ms | 18.8% |
-| 4 | `webcodecs-worker` | 24.0 ms | 18.8% |
-| 5 | `webcodecs-worker` | 25.3 ms | 18.8% |
+| 1 | `webcodecs-worker` | 46.3 ms | 18.8% |
+| 2 | `webcodecs-worker` | 44.9 ms | 18.8% |
+| 3 | `webcodecs-worker` | 44.3 ms | 18.8% |
+| 4 | `webcodecs-worker` | 44.2 ms | 18.8% |
+| 5 | `webcodecs-worker` | 44.4 ms | 18.8% |
+| 6 | `webcodecs-worker` | 43.7 ms | 18.8% |
+| 7 | `webcodecs-worker` | 43.9 ms | 18.8% |
+| 8 | `webcodecs-worker` | 43.8 ms | 18.8% |
+| 9 | `webcodecs-worker` | 43.9 ms | 18.8% |
+| 10 | `webcodecs-worker` | 44.6 ms | 18.8% |
 
 #### large-4000x3000.jpg
 
 | Run | Path | Time | Ratio |
 | --- | --- | --- | --- |
-| 1 | `webcodecs-worker` | 84.2 ms | 90.4% |
-| 2 | `webcodecs-worker` | 81.5 ms | 90.4% |
-| 3 | `webcodecs-worker` | 81.7 ms | 90.4% |
-| 4 | `webcodecs-worker` | 80.7 ms | 90.4% |
-| 5 | `webcodecs-worker` | 97.4 ms | 90.4% |
+| 1 | `webcodecs-worker` | 199.3 ms | 90.2% |
+| 2 | `webcodecs-worker` | 196.7 ms | 90.2% |
+| 3 | `webcodecs-worker` | 196.5 ms | 90.2% |
+| 4 | `webcodecs-worker` | 199.3 ms | 90.2% |
+| 5 | `webcodecs-worker` | 198.9 ms | 90.2% |
+| 6 | `webcodecs-worker` | 197.5 ms | 90.2% |
+| 7 | `webcodecs-worker` | 199.1 ms | 90.2% |
+| 8 | `webcodecs-worker` | 199.4 ms | 90.2% |
+| 9 | `webcodecs-worker` | 197.8 ms | 90.2% |
+| 10 | `webcodecs-worker` | 206.5 ms | 90.2% |
 
 ### Config: `no-webcodecs`
 
@@ -190,21 +200,31 @@ _Note: `sharpen` only applies on the `canvas-main` path (workers don't sharpen).
 
 | Run | Path | Time | Ratio |
 | --- | --- | --- | --- |
-| 1 | `offscreen-worker` | 24.6 ms | 18.8% |
-| 2 | `offscreen-worker` | 87.7 ms | 18.8% |
-| 3 | `offscreen-worker` | 24.1 ms | 18.8% |
-| 4 | `offscreen-worker` | 31.9 ms | 18.8% |
-| 5 | `offscreen-worker` | 25.3 ms | 18.8% |
+| 1 | `offscreen-worker` | 44.9 ms | 18.8% |
+| 2 | `offscreen-worker` | 44.5 ms | 18.8% |
+| 3 | `offscreen-worker` | 44.5 ms | 18.8% |
+| 4 | `offscreen-worker` | 44.3 ms | 18.8% |
+| 5 | `offscreen-worker` | 44.6 ms | 18.8% |
+| 6 | `offscreen-worker` | 44.5 ms | 18.8% |
+| 7 | `offscreen-worker` | 44.7 ms | 18.8% |
+| 8 | `offscreen-worker` | 45.5 ms | 18.8% |
+| 9 | `offscreen-worker` | 44.3 ms | 18.8% |
+| 10 | `offscreen-worker` | 43.8 ms | 18.8% |
 
 #### large-4000x3000.jpg
 
 | Run | Path | Time | Ratio |
 | --- | --- | --- | --- |
-| 1 | `offscreen-worker` | 82.1 ms | 90.4% |
-| 2 | `offscreen-worker` | 81.3 ms | 90.4% |
-| 3 | `offscreen-worker` | 80.6 ms | 90.4% |
-| 4 | `offscreen-worker` | 92.7 ms | 90.4% |
-| 5 | `offscreen-worker` | 94.2 ms | 90.4% |
+| 1 | `offscreen-worker` | 195.8 ms | 90.2% |
+| 2 | `offscreen-worker` | 198.4 ms | 90.2% |
+| 3 | `offscreen-worker` | 197.4 ms | 90.2% |
+| 4 | `offscreen-worker` | 204.3 ms | 90.2% |
+| 5 | `offscreen-worker` | 201.6 ms | 90.2% |
+| 6 | `offscreen-worker` | 196.3 ms | 90.2% |
+| 7 | `offscreen-worker` | 201.2 ms | 90.2% |
+| 8 | `offscreen-worker` | 202.8 ms | 90.2% |
+| 9 | `offscreen-worker` | 198.8 ms | 90.2% |
+| 10 | `offscreen-worker` | 199.2 ms | 90.2% |
 
 ### Config: `no-workers`
 
@@ -212,21 +232,31 @@ _Note: `sharpen` only applies on the `canvas-main` path (workers don't sharpen).
 
 | Run | Path | Time | Ratio |
 | --- | --- | --- | --- |
-| 1 | `canvas-main` | 21.1 ms | 18.8% |
-| 2 | `canvas-main` | 20.2 ms | 18.8% |
-| 3 | `canvas-main` | 19.9 ms | 18.8% |
-| 4 | `canvas-main` | 95.5 ms | 18.8% |
-| 5 | `canvas-main` | 20.0 ms | 18.8% |
+| 1 | `canvas-main` | 36.6 ms | 18.8% |
+| 2 | `canvas-main` | 36.5 ms | 18.8% |
+| 3 | `canvas-main` | 36.2 ms | 18.8% |
+| 4 | `canvas-main` | 35.9 ms | 18.8% |
+| 5 | `canvas-main` | 35.8 ms | 18.8% |
+| 6 | `canvas-main` | 36.1 ms | 18.8% |
+| 7 | `canvas-main` | 35.7 ms | 18.8% |
+| 8 | `canvas-main` | 44.2 ms | 18.8% |
+| 9 | `canvas-main` | 37.2 ms | 18.8% |
+| 10 | `canvas-main` | 35.9 ms | 18.8% |
 
 #### large-4000x3000.jpg
 
 | Run | Path | Time | Ratio |
 | --- | --- | --- | --- |
-| 1 | `canvas-main` | 97.9 ms | 90.4% |
-| 2 | `canvas-main` | 76.2 ms | 90.4% |
-| 3 | `canvas-main` | 75.8 ms | 90.4% |
-| 4 | `canvas-main` | 97.3 ms | 90.4% |
-| 5 | `canvas-main` | 70.4 ms | 90.4% |
+| 1 | `canvas-main` | 197.1 ms | 90.2% |
+| 2 | `canvas-main` | 201.3 ms | 90.2% |
+| 3 | `canvas-main` | 195.7 ms | 90.2% |
+| 4 | `canvas-main` | 200.3 ms | 90.2% |
+| 5 | `canvas-main` | 195.1 ms | 90.2% |
+| 6 | `canvas-main` | 199.5 ms | 90.2% |
+| 7 | `canvas-main` | 192.4 ms | 90.2% |
+| 8 | `canvas-main` | 199.2 ms | 90.2% |
+| 9 | `canvas-main` | 194.4 ms | 90.2% |
+| 10 | `canvas-main` | 200.5 ms | 90.2% |
 
 ## Worker Pool — batch throughput (v2.0.0)
 
@@ -234,8 +264,8 @@ Batch of **6 × large-4000x3000.jpg** through `svc.compressAll()` with `maxConcu
 
 | Pool size | Batch median | Per image | Speedup vs 1 worker | Path |
 | --- | --- | --- | --- | --- |
-| `maxWorkers: 1` | 621.8 ms | 103.6 ms | 1.00× | `webcodecs-worker` |
-| `maxWorkers: 4` | 269.1 ms | 44.8 ms | 2.31× | `webcodecs-worker` |
+| `maxWorkers: 1` | 1197.3 ms | 199.5 ms | 1.00× | `webcodecs-worker` |
+| `maxWorkers: 4` | 679.8 ms | 113.3 ms | 1.76× | `webcodecs-worker` |
 
 _Measured over 3 batches after 1 warm-up batch(es), pool reused across iterations._
 
@@ -247,7 +277,7 @@ _Measured over 3 batches after 1 warm-up batch(es), pool reused across iteration
   - `no-webcodecs` — `ImageDecoder` deleted → cascade falls to `offscreen-worker`
   - `no-workers` — `ImageDecoder` + `Worker` deleted → cascade falls to `canvas-main`
 - **Warmup:** 1 unmeasured runs to prime JIT, V8 caches, and browser caches.
-- **Iterations:** 5 measured runs per fixture. Median + best (min) reported.
+- **Iterations:** 10 measured runs per fixture. Median + best (min) reported.
 - **Fixtures:** Generated deterministically via `bench/fixtures/generate.mjs` (uses `@napi-rs/canvas`); committed to the repo for reproducibility.
 - **Variance:** Times vary 5-20% run-to-run. Use the median, not the mean, for stable comparisons.
 
