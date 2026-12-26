@@ -31,7 +31,7 @@ webcodecs-worker → offscreen-worker → canvas-main → server-fallback
 
 | | |
 |---|---|
-| **Size** | Main bundle 17.7 kB brotlied, Worker 5.4 kB brotlied (< 6 KB gzip), zero runtime dependencies |
+| **Size** | Main bundle 17.8 kB brotlied, Worker 5.4 kB brotlied (< 6 KB gzip), zero runtime dependencies |
 | **Speed** | WebCodecs decode and encode inside a tier-sized Web Worker pool with surface caching and Transferable buffers — no main-thread jank |
 | **Predictable size** | `maxSizeMB` uses log-linear quality search followed by a dimension ladder until the output fits; `targetSizeStrict` continues until the budget is met. Outcome is machine-readable (`targetMet`, `outputQuality`, `outputScale`) |
 | **Formats** | AVIF / WebP / JPEG / PNG output with automatic fallback when the browser cannot encode; HEIC decode (native `ImageDecoder`, optional `heic2any`); pluggable decoder/encoder codecs (HEIC, AVIF, custom WASM via `codecs`) |
@@ -134,7 +134,7 @@ npm i @gkzlabs/image-codecs
 ```
 
 ```ts
-import { compress, ImageCompression } from '@gkzlabs/image-compression';
+import { compress } from '@gkzlabs/image-compression';
 import { createGkzCodecs } from '@gkzlabs/image-compression/codecs/gkzlabs';
 
 const gkz = await createGkzCodecs({
@@ -157,7 +157,7 @@ try {
 }
 ```
 
-The adapter returns `{codecs, accelerator?, dispose()}` with data-only `workerDescriptor`s (absolute `glueUrl` / `wasmUrl`, shared `WebAssembly.Module` prepared once and hydrated per Worker after idle teardown). `webgpu` runs `probeWebGpu()` first (default `rejectFallbackAdapter: true`), performs pre-processing on the main thread when available, and auto-falls back when WebGPU is missing.
+The adapter returns `{codecs, accelerator?, dispose()}` with data-only `workerDescriptor`s (absolute `glueUrl` / `wasmUrl`, shared `WebAssembly.Module` prepared once and hydrated per Worker after idle teardown). The subpath lazy-loads only the formats you enable (and `webgpu` only when requested). `webgpu` runs `probeWebGpu()` first (default `rejectFallbackAdapter: true`), applies sharpen pre-processing on the main-thread custom-codec path when available, and auto-falls back when WebGPU is missing.
 
 ### HEIC decoder with `libheif-js` (recommended for batch)
 

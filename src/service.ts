@@ -116,7 +116,8 @@ async function preprocessWithAccelerator(
   if (!accelerator?.available || typeof accelerator.__runSteps !== 'function') return rgba;
   if (!sharpen || sharpen <= 0) return rgba;
   try {
-    const steps = [{op: 'sharpen', kind: 'sharpen', sigma: 1, amount: sharpen}];
+    // image-codecs `__runSteps` step shape: { op, options }.
+    const steps = [{op: 'sharpen', options: {sigma: 1, amount: sharpen}}];
     const result = (await accelerator.__runSteps(
       {rgba: new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength), width, height},
       steps,
@@ -577,7 +578,9 @@ export class ImageCompression {
       } catch (err) {
         if (!isDataCloneError(err)) throw err;
         const fallback = withoutWasmModule(descriptor);
-        if (!fallback.wasmUrl && !fallback.wasm) {
+        // Legacy signature glue must be initialized; without wasmUrl a Worker
+        // cannot fall back. Auto-init glue (no signature) can run without it.
+        if (!fallback.wasmUrl && (fallback.signature || fallback.entry)) {
           throw new Error(`Codec ${id} has no wasmUrl fallback after DataCloneError`);
         }
         await client.proxy.registerCodec(fallback);
@@ -1080,21 +1083,33 @@ export class ImageCompression {
       } catch (err) {
         const errMsg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
         console.warn(`[ImageCompression] path ${path} failed:`, err);
-        // v1.6.3: the remaining cascade paths need a decodable image. Decode on
-        // the main thread again (a transferred bitmap is detached, so it can
-        // never be reused after the Worker attempt) and hand the fresh bitmap
-        // to the next path instead of failing the cascade.
-        if (this.isHEICFile(file) && !heicDecodedViaBlob && !decodedByCodec) {
-          const decoded = await decodeHeicOnMain();
-          if (decoded) {
-            emit({
-              stage: 'decoding',
-              percent: 20,
-              message: 'HEIC decoded on the main thread (Worker could not decode it)',
-            });
-          }
-        }
         if (i < paths.length - 1) {
+          // The next path needs a fresh decodable bitmap. Worker paths may have
+          // transferred/closed the previous bitmap; re-decode when needed.
+          if (decodedByCodec && options.codecs?.length) {
+            try {
+              const resolved = await resolveDecoderCodec(options.codecs, file);
+              if (resolved) {
+                const decoded = await resolved.codec.decode(
+                  new Uint8Array(await file.arrayBuffer()),
+                  resolved.mimeType,
+                );
+                preDecodedBitmap = await codecResultToBitmap(decoded);
+              }
+            } catch {
+              // Fall through — native/HEIC decode below may still recover.
+            }
+          }
+          if (!preDecodedBitmap && this.isHEICFile(file) && !heicDecodedViaBlob) {
+            const decoded = await decodeHeicOnMain();
+            if (decoded) {
+              emit({
+                stage: 'decoding',
+                percent: 20,
+                message: 'HEIC decoded on the main thread (Worker could not decode it)',
+              });
+            }
+          }
           // Include both the failed path (path) and the next path being tried (attempt+1)
           const nextPath = paths[i + 1];
           emit({
@@ -1700,7 +1715,7 @@ export class ImageCompression {
           format,
           quality,
           options.accelerator,
-          options.sharpen,
+          format === 'image/png' ? 0 : options.sharpen,
         );
       } catch (err) {
         console.warn('[ImageCompression] custom encoder codec failed, falling back to native:', err);
@@ -2027,7 +2042,7 @@ export class ImageCompression {
               mimeType,
               quality,
               options.accelerator,
-              options.sharpen,
+              mimeType === 'image/png' ? 0 : options.sharpen,
             ).catch(
               () =>
                 new Promise<Blob | null>((resolve) => {

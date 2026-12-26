@@ -22,6 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Worker bundle is minified without `keepNames` and kept **< 6,000 bytes gzip** (no codec library imported into `src/worker.ts`).
 - `toPictureSet()` advertises AVIF `<source>` when a custom AVIF encoder is registered even if native encoding is unavailable.
+- `createGkzCodecs()` lazy-loads only enabled formats and `webgpu`; WASM is compiled with `WebAssembly.compileStreaming` when the server sends a wasm MIME type (fallback to buffer compile).
+
+### Fixed
+
+- WebGPU accelerator steps now use the image-codecs `{ op, options }` shape (`sharpen` amount was previously ignored by `__runSteps`).
+- Prepared descriptors strip the legacy `wasm` field, avoiding cloning raw WASM bytes into the Worker; `DataCloneError` fallback requires `wasmUrl` for signature-based glue and reports a clear error otherwise.
+- Failed codec glue imports are evicted from the Worker cache so the same codec id can retry; RPC replies strip the internal `__transfer` marker and transfer `ImageBitmap` results directly.
+- Cascade fallback re-decodes custom decoder codecs before the next path when a Worker attempt failed, and WebGPU sharpen is skipped for PNG output (matching native behavior).
 
 ### Tests
 

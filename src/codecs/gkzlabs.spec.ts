@@ -59,6 +59,8 @@ describe('createGkzCodecs integration with image-codecs v0.6.1', () => {
       expect(descriptor.entryExport).toBe('encode_jpeg');
       expect(descriptor.glueUrl).toMatch(/^(file|https?):\/\//);
       expect(descriptor.wasmModule).toBeInstanceOf(WebAssembly.Module);
+      // Non-cloneable/raw legacy fields are stripped before postMessage.
+      expect((descriptor as unknown as Record<string, unknown>)['wasm']).toBeUndefined();
       expect(descriptor.defaultOptions).toMatchObject({chroma444: false});
       expect(descriptor.wasmModule).toBe((await prepareWorkerDescriptor(jpeg.workerDescriptor!)).wasmModule);
 

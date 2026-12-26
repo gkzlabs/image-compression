@@ -19,3 +19,13 @@ export function decode_heic(bytes) {
   }
   return {data, width: 2, height: 2};
 }
+
+export async function decode_heic_bitmap(bytes) {
+  if (!bytes || bytes.length === 0) throw new Error('empty heic');
+  const data = new Uint8ClampedArray(4 * 4);
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = 200;
+    data[i + 3] = 255;
+  }
+  return createImageBitmap(new ImageData(data, 2, 2));
+}

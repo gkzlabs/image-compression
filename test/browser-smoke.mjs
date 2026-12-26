@@ -77,6 +77,7 @@ function startServer(root) {
     '.json': 'application/json',
     '.jpg': 'image/jpeg',
     '.png': 'image/png',
+    '.wasm': 'application/wasm',
   };
   return new Promise((res) => {
     const server = http.createServer((req, res) => {
@@ -558,6 +559,27 @@ async function main() {
       );
     } else {
       record('v2.1.0 worker codec descriptors (encoder + decoder)', 'FAIL', JSON.stringify(codecs).slice(0, 260));
+    }
+
+    // v2.1.0 — real @gkzlabs/image-codecs adapter in the WorkerPool
+    const gkzCodec = await page.evaluate(
+      ({ fixtureBase64, timeoutMs }) =>
+        Promise.race([
+          window.__icSmoke.gkzAdapterWorkerProbe({ fixtureBase64 }),
+          new Promise((resolve) => setTimeout(() => resolve({ hung: true }), timeoutMs)),
+        ]),
+      { fixtureBase64, timeoutMs: CASE_TIMEOUT_MS },
+    );
+    if (gkzCodec.hung) {
+      record('v2.1.0 gkzlabs adapter in WorkerPool (PNG + JPEG)', 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);
+    } else if (gkzCodec.ok) {
+      record(
+        'v2.1.0 gkzlabs adapter in WorkerPool (PNG + JPEG)',
+        'PASS',
+        `png=${gkzCodec.png.path} ${(gkzCodec.png.bytes / 1024).toFixed(1)}KB · jpeg=${gkzCodec.jpeg.path} ${(gkzCodec.jpeg.bytes / 1024).toFixed(1)}KB`,
+      );
+    } else {
+      record('v2.1.0 gkzlabs adapter in WorkerPool (PNG + JPEG)', 'FAIL', JSON.stringify(gkzCodec).slice(0, 300));
     }
   } finally {
     await browser.close();

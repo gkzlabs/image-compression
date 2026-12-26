@@ -44,16 +44,21 @@ async function loadCodecGlue(descriptor: WorkerCodecDescriptor): Promise<CodecGl
   let pending = loadedCodecs.get(key);
   if (!pending) {
     pending = (async () => {
-      const glue = (await import(/* @vite-ignore */ descriptor.glueUrl)) as CodecGlue;
-      const binary = descriptor.wasmModule ?? descriptor.wasmUrl;
-      if (binary) {
-        if (typeof glue['init'] === 'function') {
-          await glue['init'](binary);
-        } else if (descriptor.signature && typeof glue['default'] === 'function') {
-          await glue['default']({ module_or_path: binary });
+      try {
+        const glue = (await import(/* @vite-ignore */ descriptor.glueUrl)) as CodecGlue;
+        const binary = descriptor.wasmModule ?? descriptor.wasmUrl;
+        if (binary) {
+          if (typeof glue['init'] === 'function') {
+            await glue['init'](binary);
+          } else if (descriptor.signature && typeof glue['default'] === 'function') {
+            await glue['default']({ module_or_path: binary });
+          }
         }
+        return glue;
+      } catch (err) {
+        loadedCodecs.delete(key);
+        throw err;
       }
-      return glue;
     })();
     loadedCodecs.set(key, pending);
   }
@@ -90,7 +95,7 @@ async function runWasmCodec(
     return await entry(...signature.map((name) => (name in args ? args[name] : merged[name])));
   }
   // Generic data-only descriptor: glue exports a high-level entry function.
-  if (typeof entry !== 'function') throw Error('No codec entry');
+  if (typeof entry !== 'function') throw Error('No entry');
   return args['rgba'] !== undefined
     ? await entry(args, merged)
     : await entry(args['bytes'] ?? args['data'] ?? args, args['mimeType'], merged);
@@ -173,7 +178,7 @@ const api: ImageWorkerApi = {
       const encodeCanvas: OffscreenBlobEncoder | undefined = descriptor
         ? async (canvas, w, h, q) => {
             const ctx = canvas.getContext('2d');
-            if (!ctx) throw new Error('No 2D context');
+            if (!ctx) throw new Error('No ctx');
             const rgba = ctx.getImageData(0, 0, w, h).data;
             const bytes = await runWasmCodec(descriptor, { rgba, width: w, height: h }, { quality: q });
             return new Blob([bytes as BlobPart], { type: descriptor.mimeType || format });
@@ -209,7 +214,7 @@ const api: ImageWorkerApi = {
         emit('decoding', 20);
         const heicBitmap = await decodeHeicBitmap(file, options.__heic2anyUrl, actualColorSpace);
         if (!heicBitmap) {
-          throw new Error('HEIC not supported (set __IC_HEIC2ANY_URL)');
+          throw new Error('HEIC not supported (__IC_HEIC2ANY_URL)');
         }
         bitmap = heicBitmap;
         width = heicBitmap.width;

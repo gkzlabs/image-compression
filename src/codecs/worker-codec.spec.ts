@@ -137,7 +137,26 @@ describe('worker custom codec runtime (v2.1.0)', () => {
     expect(result.result?.width).toBe(2);
     expect(result.result?.height).toBe(1);
     expect(result.result?.data).toHaveLength(16);
-    expect(result.result?.__transfer?.[0]).toBe(result.result?.data.buffer);
+    // The internal transfer marker is stripped by rpc.expose before replying.
+    expect(result.result?.__transfer).toBeUndefined();
+  });
+
+  it('registerCodec evicts a failed glue load so the same id can retry', async () => {
+    const bad: WorkerCodecDescriptor = {
+      id: 'mock:retry',
+      kind: 'encoder',
+      mimeTypes: ['image/jpeg'],
+      glueUrl: "data:text/javascript,throw new Error('boom')",
+      entryExport: 'encode_jpeg',
+      defaultOptions: {},
+    };
+    const first = await callWorker<boolean>('registerCodec', [bad]);
+    expect(first.ok).toBe(false);
+    const good = await callWorker<boolean>('registerCodec', [
+      {...bad, glueUrl},
+    ]);
+    expect(good.ok).toBe(true);
+    expect(good.result).toBe(true);
   });
 
   it('registerCodec hydrates once and caches by id', async () => {

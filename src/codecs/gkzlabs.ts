@@ -5,14 +5,10 @@
  * `ImageEncoderCodec`s. Optional peer: importing this subpath requires
  * `@gkzlabs/image-codecs` to be installed by the caller.
  */
-import {avifCodec, encodeAvif, type AvifCallOptions} from '@gkzlabs/image-codecs/avif';
-import {encodeJpeg, jpegCodec, type JpegCallOptions} from '@gkzlabs/image-codecs/jpeg';
-import {encodePng, pngCodec, type PngCallOptions} from '@gkzlabs/image-codecs/png';
-import {
-  createWebGpuAccelerator,
-  probeWebGpu,
-  type WebGpuAcceleratorOptions,
-} from '@gkzlabs/image-codecs/webgpu';
+import type {AvifCallOptions} from '@gkzlabs/image-codecs/avif';
+import type {JpegCallOptions} from '@gkzlabs/image-codecs/jpeg';
+import type {PngCallOptions} from '@gkzlabs/image-codecs/png';
+import type {WebGpuAcceleratorOptions} from '@gkzlabs/image-codecs/webgpu';
 import {DISPOSE_SYMBOL, type MaybeDisposable} from '../disposable';
 import type {
   ImageCodecEncodeOptions,
@@ -121,6 +117,7 @@ export async function createGkzCodecs(options: GkzCodecsOptions = {}): Promise<G
 
   const avif = baseOptions<AvifCallOptions>(options.avif);
   if (avif) {
+    const {avifCodec, encodeAvif} = await import('@gkzlabs/image-codecs/avif');
     const descriptor = toCoreDescriptor(
       avifCodec(avif) as unknown as RawDescriptor,
       'gkzlabs:avif',
@@ -139,6 +136,7 @@ export async function createGkzCodecs(options: GkzCodecsOptions = {}): Promise<G
 
   const jpeg = baseOptions<JpegCallOptions>(options.jpeg);
   if (jpeg) {
+    const {jpegCodec, encodeJpeg} = await import('@gkzlabs/image-codecs/jpeg');
     const raw = jpegCodec(jpeg) as unknown as RawDescriptor;
     const rawOptions = (raw.options ?? {}) as Record<string, unknown>;
     const descriptor = toCoreDescriptor(
@@ -159,6 +157,7 @@ export async function createGkzCodecs(options: GkzCodecsOptions = {}): Promise<G
 
   const png = baseOptions<PngCallOptions>(options.png);
   if (png) {
+    const {pngCodec, encodePng} = await import('@gkzlabs/image-codecs/png');
     const descriptor = toCoreDescriptor(
       pngCodec(png) as unknown as RawDescriptor,
       'gkzlabs:png',
@@ -181,6 +180,9 @@ export async function createGkzCodecs(options: GkzCodecsOptions = {}): Promise<G
       typeof options.webgpu === 'object' ? {...options.webgpu} : {};
     const rejectFallbackAdapter = gpuOptions.rejectFallbackAdapter ?? true;
     try {
+      const {createWebGpuAccelerator, probeWebGpu} = await import(
+        '@gkzlabs/image-codecs/webgpu'
+      );
       const probe = await probeWebGpu({rejectFallbackAdapter});
       if (probe.supported) {
         accelerator = (await createWebGpuAccelerator({

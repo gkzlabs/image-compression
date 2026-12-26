@@ -119,6 +119,69 @@ describe('pluggable codecs (v2.1.0)', () => {
     expect(result.height).toBe(1);
   });
 
+  it('cascade fallback re-decodes a custom decoder codec for the next path', async () => {
+    let decodeCalls = 0;
+    const decoder: ImageDecoderCodec = {
+      id: 'cascade-decoder',
+      mimeTypes: ['image/heic'],
+      execution: 'main',
+      decode: async () => {
+        decodeCalls++;
+        const data = new Uint8ClampedArray(4 * 4);
+        for (let i = 0; i < data.length; i += 4) data[i + 3] = 255;
+        return {data, width: 2, height: 2};
+      },
+    };
+    const highCaps = {
+      hasWebCodecs: true,
+      hasImageDecoder: true,
+      hasVideoEncoder: true,
+      hasOffscreenCanvas: true,
+      hasWorker: true,
+      hasCreateImageBitmap: true,
+      hasCanvas2D: true,
+      supportsHEIC: false,
+      hardwareConcurrency: 8,
+      deviceMemory: 8,
+      saveData: false,
+      effectiveType: '4g',
+      tier: 'high',
+    };
+    (svc as unknown as {getCapabilities: () => Promise<typeof highCaps>}).getCapabilities = async () => highCaps;
+    (svc as unknown as {selectPaths: () => string[]}).selectPaths = () => ['codec-worker', 'codec-main'];
+    let attempts = 0;
+    let secondBitmap: {close?: () => void} | null = null;
+    (svc as unknown as {
+      executePath: (
+        p: string,
+        f: File | Blob,
+        o: unknown,
+        c: unknown,
+        b?: ImageBitmap,
+      ) => Promise<unknown>;
+    }).executePath = async (_p, _f, _o, _c, bitmap) => {
+      attempts++;
+      if (attempts === 1) throw new Error('worker path failed');
+      secondBitmap = bitmap ?? null;
+      return {
+        blob: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], {type: 'image/jpeg'}),
+        width: 2,
+        height: 2,
+        mimeType: 'image/jpeg',
+      };
+    };
+    const result = await svc.compress(heicFile(), {
+      format: 'image/jpeg',
+      codecs: [decoder],
+      animatedHandling: 'error',
+    });
+    expect(result.path).toBe('codec-main');
+    expect(attempts).toBe(2);
+    expect(decodeCalls).toBe(2);
+    expect(secondBitmap).toBeTruthy();
+    (secondBitmap as unknown as {close?: () => void} | null)?.close?.();
+  });
+
   it('accelerator pre-processes RGBA on the main thread and falls back on failure', async () => {
     const calls: Array<{steps: readonly unknown[]; width: number}> = [];
     let received: Uint8ClampedArray | null = null;
@@ -157,7 +220,7 @@ describe('pluggable codecs (v2.1.0)', () => {
     expect(result.path).toBe('codec-main');
     expect(calls).toHaveLength(1);
     expect(calls[0].width).toBe(4);
-    expect(calls[0].steps[0]).toMatchObject({kind: 'sharpen', amount: 0.5});
+    expect(calls[0].steps[0]).toMatchObject({op: 'sharpen', options: {sigma: 1, amount: 0.5}});
     expect(received?.[0]).toBe(3);
   });
 

@@ -205,7 +205,7 @@ export function applyExifOrientation(
   const { canvas: exifCanvas, ctx } = createCanvas2D(w, h, colorSpace);
   const canvas = exifCanvas as OffscreenCanvas;
   if (!ctx) {
-    throw new Error('OffscreenCanvas 2d context unavailable for orientation');
+    throw new Error('No ctx');
   }
 
   // Fill background black (handles areas not covered by rotated bitmap)
@@ -303,7 +303,7 @@ export async function encodeViaOffscreenCanvas(
   const { canvas: offscreen, ctx } = createCanvas2D(width, height, colorSpace);
   const canvas = offscreen as OffscreenCanvas;
   if (!ctx) {
-    throw new Error('OffscreenCanvas 2d context unavailable for encode');
+    throw new Error('No ctx');
   }
   // Sync drawImage is safe — source bitmap is still alive at this point.
   // v0.10.2 already detached it via transferToImageBitmap() in upstream
@@ -560,7 +560,7 @@ export function applyRotation(
 
   const { canvas: rotationCanvas, ctx } = createCanvas2D(dstW, dstH, colorSpace);
   const canvas = rotationCanvas as OffscreenCanvas;
-  if (!ctx) throw new Error('OffscreenCanvas 2D context unavailable for rotation');
+  if (!ctx) throw new Error('No ctx');
 
   ctx.translate(dstW / 2, dstH / 2);
   if (rotate !== 0) ctx.rotate((rotate * Math.PI) / 180);
@@ -599,7 +599,7 @@ export function resizeExact(
 
   const { canvas: resizeCanvas, ctx } = createCanvas2D(width, height, colorSpace);
   const canvas = resizeCanvas as OffscreenCanvas;
-  if (!ctx) throw new Error('OffscreenCanvas 2D context unavailable for resize');
+  if (!ctx) throw new Error('No ctx');
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
@@ -666,7 +666,7 @@ export function applyTransforms(
   // 2. Create canvas with final dimensions
   const { canvas: transformsCanvas, ctx } = createCanvas2D(finalW, finalH, colorSpace);
   const canvas = transformsCanvas as OffscreenCanvas;
-  if (!ctx) throw new Error('OffscreenCanvas 2D context unavailable for transforms');
+  if (!ctx) throw new Error('No ctx');
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
@@ -720,7 +720,7 @@ export function applySharpen(
   const base = basePair.canvas;
   const baseCtx = basePair.ctx;
   if (!baseCtx) {
-    throw new Error('OffscreenCanvas 2d context unavailable for sharpen');
+    throw new Error('No ctx');
   }
   baseCtx.imageSmoothingEnabled = true;
   baseCtx.imageSmoothingQuality = 'high';
@@ -737,7 +737,7 @@ export function applySharpen(
   const small = smallPair.canvas;
   const smallCtx = smallPair.ctx;
   if (!smallCtx) {
-    throw new Error('OffscreenCanvas 2d context unavailable for sharpen');
+    throw new Error('No ctx');
   }
   smallCtx.imageSmoothingEnabled = true;
   smallCtx.imageSmoothingQuality = 'medium';
@@ -747,7 +747,7 @@ export function applySharpen(
   const blur = blurPair.canvas;
   const blurCtx = blurPair.ctx;
   if (!blurCtx) {
-    throw new Error('OffscreenCanvas 2d context unavailable for sharpen');
+    throw new Error('No ctx');
   }
   blurCtx.imageSmoothingEnabled = true;
   blurCtx.imageSmoothingQuality = 'low';
@@ -768,7 +768,7 @@ export function applySharpen(
   const out = outPair.canvas;
   const outCtx = outPair.ctx;
   if (!outCtx) {
-    throw new Error('OffscreenCanvas 2d context unavailable for sharpen');
+    throw new Error('No ctx');
   }
   outCtx.drawImage(base, 0, 0);
   outCtx.globalAlpha = Math.min(1, Math.max(0, strength));
@@ -909,7 +909,7 @@ export async function encodeOffscreenWithTransforms(
   const cs = opts.colorSpace ?? 'srgb';
   const { canvas: transformCanvas, ctx } = createCanvas2D(finalW, finalH, cs);
   const canvas = transformCanvas as OffscreenCanvas;
-  if (!ctx) throw new Error('OffscreenCanvas 2d context unavailable for transformed encode');
+  if (!ctx) throw new Error('No ctx');
   fillBackground(ctx, finalW, finalH, format, opts.backgroundColor);
   drawTransformed(ctx, source, finalW, finalH, { rotate, mirror });
   // v1.3.3: sharpen the transformed pixels before encoding (PNG is skipped by
@@ -1021,7 +1021,7 @@ export async function encodeWithTargetSize(
     (w, h, opts) => {
       const { canvas: stepCanvas, ctx } = createCanvas2D(w, h, opts.colorSpace);
       const canvas = stepCanvas as OffscreenCanvas;
-      if (!ctx) throw new Error('No 2D context');
+      if (!ctx) throw new Error('No ctx');
       if (useTransform) {
         drawTransformed(ctx, source, w, h, transform);
       } else {

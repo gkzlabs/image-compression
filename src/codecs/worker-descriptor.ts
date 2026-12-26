@@ -46,7 +46,23 @@ async function compileSource(source: any): Promise<WebAssembly.Module> {
         if (!response.ok) {
           throw new Error(`Failed to load codec wasm: ${url} (${response.status})`);
         }
-        return WebAssembly.compile(await response.arrayBuffer());
+        // Prefer streaming compilation (overlaps download + compile) when the
+        // server sends a wasm MIME type; fall back to buffer+compile otherwise.
+        if (
+          typeof WebAssembly.compileStreaming === 'function' &&
+          /wasm/i.test(response.headers.get('content-type') || '')
+        ) {
+          try {
+            return await WebAssembly.compileStreaming(response);
+          } catch {
+            // Body may already be consumed by streaming — refetch below.
+          }
+        }
+        const fresh = response.bodyUsed ? await fetch(url) : response;
+        if (!fresh.ok) {
+          throw new Error(`Failed to load codec wasm: ${url} (${fresh.status})`);
+        }
+        return WebAssembly.compile(await fresh.arrayBuffer());
       })();
       compiledByUrl.set(url, pending);
       pending.catch(() => {
@@ -96,8 +112,11 @@ export function prepareWorkerDescriptor(
       const source = rawWasm ?? descriptor.wasmUrl;
       if (source !== undefined && source !== null) module = await compileSource(source);
     }
+    // Never ship the legacy `wasm` field (URL or raw bytes) after normalizing:
+    // prepared descriptors should clone only URLs + the shared Module.
+    const {wasm: _legacyWasm, ...base} = descriptor;
     return {
-      ...descriptor,
+      ...base,
       glueUrl,
       ...(wasmUrl ? {wasmUrl} : {}),
       ...(module ? {wasmModule: module} : {}),
@@ -113,10 +132,12 @@ export function prepareWorkerDescriptor(
  * load the codec from `wasmUrl` with `WebAssembly.compileStreaming`.
  */
 export function withoutWasmModule(descriptor: WorkerCodecDescriptor): WorkerCodecDescriptor {
-  const { wasmModule: _drop, wasm, ...rest } = descriptor;
-  const keepLegacy =
-    wasm !== undefined && !(typeof WebAssembly !== 'undefined' && wasm instanceof WebAssembly.Module);
-  return keepLegacy ? {...rest, wasm} : rest;
+  const {wasmModule: _drop, wasm, ...rest} = descriptor;
+  const legacyUrl =
+    typeof wasm === 'string' || (typeof URL !== 'undefined' && wasm instanceof URL)
+      ? String(wasm)
+      : undefined;
+  return legacyUrl && !rest.wasmUrl ? {...rest, wasmUrl: legacyUrl} : rest;
 }
 
 /** @internal Test hook: forget URL-compiled modules (WeakMap entries stay GC-bound). */

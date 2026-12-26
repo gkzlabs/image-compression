@@ -62,15 +62,30 @@ export function expose<T extends object>(api: T): void {
     try {
       const result = await fn(...(args ?? []));
       // v2.1.0: explicit zero-copy output — a result carrying `__transfer`
-      // (ArrayBuffer/TypedArray buffers) is posted with a transfer list.
-      const transfer =
+      // (ArrayBuffer/TypedArray buffers) is posted with a transfer list; an
+      // ImageBitmap result is transferred directly. The marker never leaks.
+      const isBitmap =
+        typeof ImageBitmap !== 'undefined' && result instanceof ImageBitmap;
+      let transfer: unknown =
         result && typeof result === 'object'
           ? (result as {__transfer?: Transferable[]}).__transfer
           : undefined;
+      let payload: unknown = result;
+      if (isBitmap) {
+        transfer = [result as Transferable];
+      } else if (
+        result &&
+        typeof result === 'object' &&
+        Array.isArray(transfer) &&
+        '__transfer' in (result as object)
+      ) {
+        const {__transfer: _drop, ...rest} = result as Record<string, unknown>;
+        payload = rest;
+      }
       if (Array.isArray(transfer) && transfer.length > 0) {
-        postMessage({ id, ok: true, result }, transfer);
+        postMessage({ id, ok: true, result: payload }, transfer as Transferable[]);
       } else {
-        postMessage({ id, ok: true, result });
+        postMessage({ id, ok: true, result: payload });
       }
     } catch (err) {
       postMessage({
@@ -153,7 +168,7 @@ export function wrap<T extends object>(worker: Worker): T {
     if (msg.ok) {
       entry.resolve(msg.result);
     } else {
-      entry.reject(new Error(msg.error ?? 'Worker RPC failed'));
+      entry.reject(new Error(msg.error ?? 'RPC failed'));
     }
   };
 

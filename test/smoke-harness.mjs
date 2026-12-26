@@ -834,6 +834,51 @@ export function installSmokeApi() {
     },
 
     /**
+     * v2.1.0 — real `createGkzCodecs()` adapter in the browser: fetch/compile
+     * shared WASM on the main thread, import the 0.6.1 wasm-bindgen glue in the
+     * WorkerPool, and encode PNG + JPEG through `codec-worker`.
+     */
+    async gkzAdapterWorkerProbe({ fixtureBase64 }) {
+      const { createGkzCodecs } = await import('/dist/codecs/gkzlabs.js');
+      const gkz = await createGkzCodecs({avif: false, png: true, jpeg: true});
+      const svc = new ImageCompression();
+      try {
+        const file = base64ToFile(fixtureBase64, 'big.jpg');
+        const out = {};
+        for (const [format, magic] of [
+          ['image/png', [0x89, 0x50, 0x4e, 0x47]],
+          ['image/jpeg', [0xff, 0xd8, 0xff]],
+        ]) {
+          const res = await svc.compress(file, {
+            format,
+            quality: 0.6,
+            codecs: gkz.codecs,
+          });
+          const head = new Uint8Array(await res.file.slice(0, 4).arrayBuffer());
+          out[format] = {
+            ok:
+              res.path === 'codec-worker' &&
+              res.mimeType === format &&
+              magic.every((b, i) => head[i] === b),
+            path: res.path,
+            bytes: res.compressedSize,
+            head: [...head],
+          };
+        }
+        return {
+          ok: out['image/png'].ok && out['image/jpeg'].ok,
+          png: out['image/png'],
+          jpeg: out['image/jpeg'],
+        };
+      } catch (err) {
+        return {ok: false, error: err instanceof Error ? err.message : String(err)};
+      } finally {
+        svc.dispose();
+        gkz.dispose();
+      }
+    },
+
+    /**
      * v2.1.0 — real WorkerPool custom codec paths:
      * 1. custom encoder descriptor (codec-worker + target-size-free encode)
      * 2. custom worker decoder descriptor (decode via runCodec → canvas-main)
@@ -904,8 +949,25 @@ export function installSmokeApi() {
           height: decRes.height,
           mainFallback,
         };
+
+        // Decoder descriptor returning ImageBitmap (transferred directly).
+        const bitmapDecoder = {
+          ...decoder,
+          workerDescriptor: {...decoder.workerDescriptor, id: 'browser:heic-bitmap', entryExport: 'decode_heic_bitmap'},
+        };
+        const bitmapRes = await svc.compress(new File([box], 'fake-bitmap.heic', {type: ''}), {
+          format: 'image/jpeg',
+          quality: 0.8,
+          codecs: [bitmapDecoder],
+        });
+        const bitmapDec = {
+          ok: bitmapRes.path !== 'server-fallback' && bitmapRes.width === 2 && bitmapRes.height === 2 && !mainFallback,
+          path: bitmapRes.path,
+          width: bitmapRes.width,
+          height: bitmapRes.height,
+        };
         delete window.__IC_CODEC_CALLS;
-        return {ok: enc.ok && dec.ok, enc, dec};
+        return {ok: enc.ok && dec.ok && bitmapDec.ok, enc, dec, bitmapDec};
       } catch (err) {
         return {ok: false, error: err instanceof Error ? err.message : String(err)};
       } finally {

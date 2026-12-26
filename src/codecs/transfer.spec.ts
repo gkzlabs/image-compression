@@ -80,6 +80,7 @@ describe('v2.1.0 worker protocol guards', () => {
     const stripped = withoutWasmModule(descriptor);
     expect(stripped.wasmModule).toBeUndefined();
     expect(stripped.wasmUrl).toBe('https://example.com/codec.wasm');
+    expect((stripped as unknown as Record<string, unknown>)['wasm']).toBeUndefined();
   });
 
   it('hydrateCodec re-registers on a new worker incarnation and falls back on DataCloneError', async () => {
