@@ -61,7 +61,17 @@ export function expose<T extends object>(api: T): void {
     }
     try {
       const result = await fn(...(args ?? []));
-      postMessage({ id, ok: true, result });
+      // v2.1.0: explicit zero-copy output — a result carrying `__transfer`
+      // (ArrayBuffer/TypedArray buffers) is posted with a transfer list.
+      const transfer =
+        result && typeof result === 'object'
+          ? (result as {__transfer?: Transferable[]}).__transfer
+          : undefined;
+      if (Array.isArray(transfer) && transfer.length > 0) {
+        postMessage({ id, ok: true, result }, transfer);
+      } else {
+        postMessage({ id, ok: true, result });
+      }
     } catch (err) {
       postMessage({
         id,
@@ -172,12 +182,48 @@ export function wrap<T extends object>(worker: Worker): T {
           registered.length = 0;
         };
         // v1.6.3: zero-copy transfer for ImageBitmap arguments (e.g. a HEIC
-        // bitmap decoded on the main thread). The bitmap is detached on this
-        // side as soon as postMessage succeeds — callers must not reuse it.
+        // bitmap decoded on the main thread). v2.1.0 extends this to typed
+        // arrays/ArrayBuffers (including inside plain args objects, e.g.
+        // `{rgba, width, height}` for a custom worker codec).
         const transferables: Transferable[] = [];
-        for (const arg of serialized) {
-          if (isImageBitmapLike(arg)) transferables.push(arg as unknown as Transferable);
-        }
+        const seen = new Set<unknown>();
+        const collectTransferables = (value: unknown): void => {
+          if (!value || typeof value !== 'object') return;
+          if (isImageBitmapLike(value) || value instanceof ArrayBuffer) {
+            if (!seen.has(value)) {
+              seen.add(value);
+              transferables.push(value as Transferable);
+            }
+            return;
+          }
+          if (ArrayBuffer.isView(value)) {
+            const buffer = value.buffer;
+            // v2.1.0 Subarray View Trap guard: only transfer a typed array's
+            // buffer when the view spans the whole buffer; partial views are
+            // structured-cloned instead (never detach/send unrelated bytes).
+            if (
+              buffer instanceof ArrayBuffer &&
+              value.byteOffset === 0 &&
+              value.byteLength === buffer.byteLength &&
+              !seen.has(buffer)
+            ) {
+              seen.add(buffer);
+              transferables.push(buffer as Transferable);
+            }
+            return;
+          }
+          if (Array.isArray(value)) {
+            for (const item of value) collectTransferables(item);
+            return;
+          }
+          const proto = Object.getPrototypeOf(value);
+          if (proto === Object.prototype || proto === null) {
+            for (const key of Object.keys(value)) {
+              collectTransferables((value as Record<string, unknown>)[key]);
+            }
+          }
+        };
+        for (const arg of serialized) collectTransferables(arg);
         if (transferables.length > 0) {
           worker.postMessage({ id, method: prop, args: serialized }, transferables);
         } else {

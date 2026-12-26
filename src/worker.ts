@@ -6,6 +6,7 @@ import type {
   CompressionStage,
   ImageWorkerApi,
 } from './types';
+import type { WorkerCodecDescriptor } from './codecs/registry';
 import {
   applyExifOrientation,
   decodeHeicBitmap,
@@ -14,15 +15,101 @@ import {
   encodeWithTargetSize,
   readExifOrientation,
   resizeOffscreen,
+  type OffscreenBlobEncoder,
 } from './worker-helpers';
 import type { TargetSizeLadderOptions, TargetSizeLadderResult } from './target-size';
 import { decodeImageBitmap, resolveColorSpace } from './canvas-utils';
 import type { ColorSpace } from './types';
 
 /**
+ * v2.1.0: generic wasm codec runtime for the WorkerPool.
+ *
+ * No codec library is imported here — the descriptor (prepared on the main
+ * thread with a shared WebAssembly.Module) supplies the glue URL, entry and
+ * argument signature. Glue is loaded/instantiated once per worker and cached.
+ */
+type CodecGlue = Record<string, any>;
+const loadedCodecs = new Map<string, Promise<CodecGlue>>();
+
+/**
+ * Load + initialize a codec glue module inside this Worker (cached by id).
+ * - v0.6.2+ style: glue exports `init()` → pass shared Module/wasmUrl.
+ * - @gkzlabs/image-codecs@0.6.1 descriptor (has `signature`): glue is the
+ *   wasm-bindgen module whose `default()` takes `{module_or_path}`.
+ * - Auto-init glue modules (no `init`/`signature`): just import and call
+ *   `entryExport` — the codec loads its own WASM.
+ */
+async function loadCodecGlue(descriptor: WorkerCodecDescriptor): Promise<CodecGlue> {
+  const key = descriptor.id;
+  let pending = loadedCodecs.get(key);
+  if (!pending) {
+    pending = (async () => {
+      const glue = (await import(/* @vite-ignore */ descriptor.glueUrl)) as CodecGlue;
+      const binary = descriptor.wasmModule ?? descriptor.wasmUrl;
+      if (binary) {
+        if (typeof glue['init'] === 'function') {
+          await glue['init'](binary);
+        } else if (descriptor.signature && typeof glue['default'] === 'function') {
+          await glue['default']({ module_or_path: binary });
+        }
+      }
+      return glue;
+    })();
+    loadedCodecs.set(key, pending);
+  }
+  return pending;
+}
+
+async function runWasmCodec(
+  descriptor: WorkerCodecDescriptor,
+  args: Record<string, any>,
+  options: Record<string, any> = {},
+): Promise<any> {
+  const glue = await loadCodecGlue(descriptor);
+  const base = (descriptor.defaultOptions ?? {}) as Record<string, any>;
+  const merged: Record<string, any> = { ...base, ...options };
+  // Core quality is 0..1; image-codecs descriptors use 1..100.
+  const baseQuality = base['quality'];
+  const q = merged['quality'];
+  if (typeof q === 'number' && baseQuality > 1 && q <= 1) {
+    merged['quality'] = Math.max(1, Math.round(q * 100));
+  }
+  const signature = descriptor.signature;
+  const entry = glue[descriptor.entryExport];
+  if (signature) {
+    const width = args['width'] ?? merged['width'];
+    const height = args['height'] ?? merged['height'];
+    if (
+      descriptor.guard &&
+      typeof glue[descriptor.guard] === 'function' &&
+      typeof width === 'number' &&
+      typeof height === 'number'
+    ) {
+      glue[descriptor.guard](width, height, merged['maxPixels'] ?? 50_000_000);
+    }
+    return await entry(...signature.map((name) => (name in args ? args[name] : merged[name])));
+  }
+  // Generic data-only descriptor: glue exports a high-level entry function.
+  if (typeof entry !== 'function') throw Error('No codec entry');
+  return args['rgba'] !== undefined
+    ? await entry(args, merged)
+    : await entry(args['bytes'] ?? args['data'] ?? args, args['mimeType'], merged);
+}
+
+/** Attach the RPC transfer list for zero-copy typed-array results (full views only). */
+function withTransfer(v: any): any {
+  const t = ArrayBuffer.isView(v);
+  const d = t ? v : v && v.data;
+  const b =
+    ArrayBuffer.isView(d) && !d.byteOffset && d.byteLength === d.buffer.byteLength
+      ? d.buffer
+      : null;
+  return b ? (t ? { data: v, __transfer: [b] } : { ...v, __transfer: [b] }) : v;
+}
+
+/**
  * v1.4.0: shape the in-worker target-size ladder result as the worker's return
- * payload, carrying the ladder metadata (`targetMet` / `outputQuality` /
- * `outputScale`) the service copies onto the CompressionResult.
+ * payload, carrying ladder metadata to the service.
  */
 function withLadderMeta(
   sized: TargetSizeLadderResult,
@@ -51,166 +138,140 @@ function withLadderMeta(
 }
 
 /**
- * Image compression Web Worker.
- *
- * Runs in Worker context (no DOM). Exposed via the zero-dependency RPC
- * layer (`src/rpc.ts`) so the main thread can call methods like normal
- * async functions.
- *
- * v0.11.0: replaced Comlink with the in-repo `rpc.ts` protocol
- * (postMessage + id mapping). The public API is unchanged — the main
- * thread still calls `worker.compress(...)` and receives progress events.
- *
- * v0.10.7: REVERTED to v0.5.7 structure exactly. The extract-to-core
- * refactor (v0.6.0+) added an `applyTransforms` step (v0.3.0 optimization)
- * that was being called even when no transforms were requested. Even with
- * v0.10.6's guard, the detach error persisted in some environments.
- *
- * The safest fix is to remove the `applyTransforms` step entirely and
- * match v0.5.7's call chain:
- *   - HEIC: tryDecodeHEIC → encodeViaOffscreenCanvas → bitmap.close()
- *   - Non-HEIC: resizeOffscreen → (maybe) applyExifOrientation → encodeViaOffscreenCanvas → bitmap.close()
- *
- * The v0.3.0 optimization (combined rotate+mirror+resize in single draw)
- * is dropped. Manual rotate/mirror/exact-resize options are still
- * supported by falling through to `canvas-main` path (which handles
- * them via separate steps).
+ * Image compression Web Worker — exposed via the zero-dependency RPC layer.
  */
 const api: ImageWorkerApi = {
-  // v0.11.0 fix: onProgress arrives as the 3rd arg (a CallbackRef — structured
-  // clone can't transfer raw functions). Pre-v0.11.0 the worker only accepted
-  // (file, options), so worker progress events were silently dropped.
-  // The main thread strips onProgress from options (see service.ts
-  // executeWorkerPath) and passes it as a top-level arg instead.
   async compress(file, options, onProgressRef, preDecodedBitmap?: ImageBitmap) {
     try {
-    const {
-      // v2.0.0: no implicit max dimension — omitted means "keep the original
-      // dimensions". Pass maxWidthOrHeight explicitly to downscale.
-      maxWidthOrHeight,
-      quality = 0.85,
-      format = 'image/jpeg',
-      maxSizeMB,
-      sharpen = 0,
-      // v1.4.0: strict target-size floors, forwarded from the service so the
-      // main thread and the Worker run the SAME ladder configuration.
-      targetSizeStrict,
-      minQuality,
-      minDimension,
-    } = options;
+      const {
+        maxWidthOrHeight,
+        quality = 0.85,
+        format = 'image/jpeg',
+        maxSizeMB,
+        sharpen = 0,
+        targetSizeStrict,
+        minQuality,
+        minDimension,
+      } = options;
 
-    /** v1.4.0: ladder options derived from the caller's CompressionOptions. */
-    const ladder: TargetSizeLadderOptions = {
-      strict: targetSizeStrict === true,
-      ...(minQuality !== undefined ? { minQuality } : {}),
-      ...(minDimension !== undefined ? { minDimension } : {}),
-    };
+      const ladder: TargetSizeLadderOptions = {
+        strict: targetSizeStrict === true,
+        ...(minQuality !== undefined ? { minQuality } : {}),
+        ...(minDimension !== undefined ? { minDimension } : {}),
+      };
+      const sharpenStrength = format === 'image/png' ? 0 : Math.max(0, sharpen);
+      const actualColorSpace: ColorSpace = resolveColorSpace(options.colorSpace);
+      const backgroundColor = options.backgroundColor;
+      const path = options.__path ?? ('webcodecs-worker' satisfies CompressionPath);
+      const emitProgress = callbackOrNoop<CompressionProgress>(onProgressRef);
+      const emit = (stage: CompressionStage, percent: number) => {
+        emitProgress({ stage, percent, path });
+      };
 
-    // v1.3.3: sharpening runs in the Worker now (it used to be main-thread only,
-    // in executeCanvasMainPath). Skipped for lossless PNG, matching that rule —
-    // sharpening lossless pixels only costs CPU and bytes.
-    const sharpenStrength = format === 'image/png' ? 0 : Math.max(0, sharpen);
+      // v2.1.0: custom encoder descriptor → encode canvases through the WASM codec.
+      const descriptor = options.__encoder;
+      const encodeCanvas: OffscreenBlobEncoder | undefined = descriptor
+        ? async (canvas, w, h, q) => {
+            const ctx = canvas.getContext('2d');
+            if (!ctx) throw new Error('No 2D context');
+            const rgba = ctx.getImageData(0, 0, w, h).data;
+            const bytes = await runWasmCodec(descriptor, { rgba, width: w, height: h }, { quality: q });
+            return new Blob([bytes as BlobPart], { type: descriptor.mimeType || format });
+          }
+        : undefined;
 
-    // v1.6.0: resolve the color space INSIDE the Worker realm — OffscreenCanvas
-    // P3 support in a Worker can differ from the page's HTMLCanvasElement.
-    const actualColorSpace: ColorSpace = resolveColorSpace(options.colorSpace);
-    const backgroundColor = options.backgroundColor;
+      let bitmap: ImageBitmap;
+      let width: number;
+      let height: number;
+      let transformPath = false;
 
-    // The service tags `options.__path` with the actual path being executed
-    // (see executeWorkerPath in service.ts). Use it so worker progress events
-    // are labeled correctly even on the offscreen-worker path — previously
-    // every in-worker event was hardcoded to 'webcodecs-worker'.
-    const path = options.__path ?? ('webcodecs-worker' satisfies CompressionPath);
-
-    // Resolve the CallbackRef ({ __callbackId }) to a real event emitter.
-    const emitProgress = callbackOrNoop<CompressionProgress>(onProgressRef);
-    const emit = (stage: CompressionStage, percent: number) => {
-      emitProgress({ stage, percent, path });
-    };
-
-    let bitmap: ImageBitmap;
-    let width: number;
-    let height: number;
-
-    // HEIC: decode in-worker — native ImageDecoder → the forwarded
-    // `__IC_HEIC2ANY_URL` decoder module → bare `heic2any` specifier. All three
-    // are runtime imports (no eval). Before v1.3.3 only the native path ran
-    // here and the service pre-decoded on the main thread, which put the WASM
-    // decoder (the slowest stage) on the UI thread.
-    const isHEIC =
-      (file instanceof File && /\.(heic|heif)$/i.test(file.name)) ||
-      file.type === 'image/heic' ||
-      file.type === 'image/heif';
-
-    if (isHEIC) {
-      emit('decoding', 20);
-      // v1.6.3: use the bitmap handed over by the main thread (transferred
-      // zero-copy through rpc.ts) instead of decoding the HEIC a second time.
-      if (preDecodedBitmap) {
-        bitmap = preDecodedBitmap;
-        width = preDecodedBitmap.width;
-        height = preDecodedBitmap.height;
-        emit('resizing', 50);
-      } else {
-        const heicBitmap = await decodeHeicBitmap(file, options.__heic2anyUrl, actualColorSpace);
-        if (heicBitmap) {
-          bitmap = heicBitmap;
-          width = heicBitmap.width;
-          height = heicBitmap.height;
-          emit('resizing', 50);
-        } else {
-          throw new Error(
-            'HEIC not supported in this browser. Set window.__IC_HEIC2ANY_URL to a decoder module ' +
-              '(it is forwarded to the Worker), or convert to JPEG first.',
-          );
-        }
-      }
-    } else {
-      emit('decoding', 20);
-
-      // v1.2.0: manual transforms (rotate/mirror/exact width or height) now run
-      // INSIDE the Worker instead of falling through to canvas-main. The
-      // single-draw encodeOffscreenWithTransforms keeps Chrome-149-safety
-      // (no transferToImageBitmap chain), and moving transforms off the main
-      // thread removes UI jank on large files.
+      const isHEIC =
+        (file instanceof File && /\.(heic|heif)$/i.test(file.name)) ||
+        file.type === 'image/heic' ||
+        file.type === 'image/heif';
       const hasManualTransform =
         options.rotate !== undefined ||
         options.mirror !== undefined ||
         options.width !== undefined ||
         options.height !== undefined;
 
-      if (hasManualTransform) {
-        // Full-size decode; the transform helper resolves resize+rotate+mirror
-        // in a single draw, so we DON'T pre-resize here.
-        const pbm = await decodeImageBitmap(file, actualColorSpace);
-        bitmap = pbm;
-        // EXIF auto-rotation — skipped when caller provided a manual rotate
-        // (including `rotate: 0`, which means "disable EXIF"). readExifOrientation
-        // is a JPEG-only no-op otherwise.
-        if (options.rotate === undefined) {
+      if (preDecodedBitmap) {
+        // v2.1.0: a bitmap decoded by a registered decoder codec (or HEIC on
+        // the main thread) — goes through the transform/resize draw path so
+        // all per-call options still apply.
+        bitmap = preDecodedBitmap;
+        width = bitmap.width;
+        height = bitmap.height;
+        transformPath = true;
+        emit('decoding', 20);
+        emit('resizing', 50);
+      } else if (isHEIC) {
+        emit('decoding', 20);
+        const heicBitmap = await decodeHeicBitmap(file, options.__heic2anyUrl, actualColorSpace);
+        if (!heicBitmap) {
+          throw new Error('HEIC not supported (set __IC_HEIC2ANY_URL)');
+        }
+        bitmap = heicBitmap;
+        width = heicBitmap.width;
+        height = heicBitmap.height;
+        emit('resizing', 50);
+        transformPath =
+          hasManualTransform ||
+          (maxWidthOrHeight !== undefined && maxWidthOrHeight > 0);
+      } else {
+        emit('decoding', 20);
+        if (hasManualTransform) {
+          bitmap = await decodeImageBitmap(file, actualColorSpace);
+          if (options.rotate === undefined) {
+            const orientation = await readExifOrientation(file);
+            if (orientation !== 1) {
+              const rotated = applyExifOrientation(bitmap, orientation, actualColorSpace);
+              bitmap.close();
+              bitmap = rotated.bitmap;
+            }
+          }
+          width = bitmap.width;
+          height = bitmap.height;
+          transformPath = true;
+        } else {
+          const decoded = await resizeOffscreen(file, maxWidthOrHeight, actualColorSpace);
+          bitmap = decoded.bitmap;
+          width = decoded.width;
+          height = decoded.height;
           const orientation = await readExifOrientation(file);
           if (orientation !== 1) {
             const rotated = applyExifOrientation(bitmap, orientation, actualColorSpace);
             bitmap.close();
             bitmap = rotated.bitmap;
+            width = rotated.width;
+            height = rotated.height;
+            emit('resizing', 60);
           }
         }
+      }
+
+      const hasMaxSize = maxSizeMB !== undefined && maxSizeMB > 0;
+
+      if (transformPath) {
         emit('resizing', 70);
-        const out = await encodeOffscreenWithTransforms(bitmap, format, quality, {
-          maxWidthOrHeight,
-          rotate: options.rotate ?? 0, // 0 = no manual rotate (EXIF already applied if it existed)
-          mirror: options.mirror,
-          width: options.width,
-          height: options.height,
-          keepAspectRatio: options.keepAspectRatio,
-          // v1.3.3: sharpening is applied to the transformed pixels in-worker.
-          sharpen: sharpenStrength,
-          colorSpace: actualColorSpace,
-          backgroundColor,
-        });
-        // v1.3.0: run the target-size ladder in-worker when requested so the
-        // maxSizeMB re-encode doesn't block the main thread.
-        if (maxSizeMB !== undefined && maxSizeMB > 0) {
+        const out = await encodeOffscreenWithTransforms(
+          bitmap,
+          format,
+          quality,
+          {
+            maxWidthOrHeight,
+            rotate: options.rotate ?? 0,
+            mirror: options.mirror,
+            width: options.width,
+            height: options.height,
+            keepAspectRatio: options.keepAspectRatio,
+            sharpen: sharpenStrength,
+            colorSpace: actualColorSpace,
+            backgroundColor,
+          },
+          encodeCanvas,
+        );
+        if (hasMaxSize) {
           const sized = await encodeWithTargetSize(
             bitmap,
             format,
@@ -218,11 +279,6 @@ const api: ImageWorkerApi = {
             maxSizeMB,
             out.width,
             out.height,
-            // Fix (unreleased): the ladder must re-apply the transform on every
-            // step — without this the maxSizeMB re-encode drew the raw bitmap
-            // and rotate/mirror was silently lost (dimensions stayed "portrait"
-            // because they came from the transform, so only pixel checks caught
-            // it). Same draw math as encodeOffscreenWithTransforms above.
             {
               rotate: options.rotate ?? 0,
               mirror: options.mirror,
@@ -231,17 +287,12 @@ const api: ImageWorkerApi = {
               backgroundColor,
             },
             ladder,
-            // v2.0.1 perf: the initial transform encode above already produced
-            // this exact frame at baseQuality — reuse it as the ladder's first
-            // probe instead of encoding the same pixels twice.
             out.blob,
+            encodeCanvas,
           );
           bitmap.close();
           emit('encoding', 95);
-          if (sized) {
-            return withLadderMeta(sized, format, actualColorSpace);
-          }
-          // Ladder failed (no blob produced) — fall back to the transform result.
+          if (sized) return withLadderMeta(sized, format, actualColorSpace);
           return {
             blob: out.blob,
             width: out.width,
@@ -261,67 +312,37 @@ const api: ImageWorkerApi = {
         };
       }
 
-      const decoded = await resizeOffscreen(file, maxWidthOrHeight, actualColorSpace);
-      bitmap = decoded.bitmap;
-      width = decoded.width;
-      height = decoded.height;
-
-      // EXIF auto-rotation: read orientation tag (no-op for non-JPEG or
-      // orientation 1) and apply the rotation so the output is correctly
-      // oriented even though Canvas re-encoding strips EXIF metadata.
-      // This is critical for photos taken on phones in portrait mode
-      // (orientation 6 = 90° CW is the most common case).
-      const orientation = await readExifOrientation(file);
-      if (orientation !== 1) {
-        const rotated = applyExifOrientation(bitmap, orientation, actualColorSpace);
-        bitmap.close();
-        bitmap = rotated.bitmap;
-        width = rotated.width;
-        height = rotated.height;
-        emit('resizing', 60); // bumped to show rotation step
-      }
-    }
-
-    // Encode
-    const blob = await encodeViaOffscreenCanvas(
-      bitmap,
-      format,
-      quality,
-      sharpenStrength,
-      actualColorSpace,
-      backgroundColor,
-    );
-    // v1.3.0: run the target-size ladder in-worker when requested so the
-    // maxSizeMB re-encode doesn't block the main thread.
-    if (maxSizeMB !== undefined && maxSizeMB > 0) {
-      const sized = await encodeWithTargetSize(
+      const blob = await encodeViaOffscreenCanvas(
         bitmap,
         format,
         quality,
-        maxSizeMB,
-        width,
-        height,
-        { sharpen: sharpenStrength, colorSpace: actualColorSpace, backgroundColor },
-        ladder,
-        // v2.0.1 perf: reuse the plain encode above as the ladder's first
-        // probe (same pixels, same baseQuality) — no duplicate encode.
-        blob,
+        sharpenStrength,
+        actualColorSpace,
+        backgroundColor,
+        encodeCanvas,
       );
+      if (hasMaxSize) {
+        const sized = await encodeWithTargetSize(
+          bitmap,
+          format,
+          quality,
+          maxSizeMB,
+          width,
+          height,
+          { sharpen: sharpenStrength, colorSpace: actualColorSpace, backgroundColor },
+          ladder,
+          blob,
+          encodeCanvas,
+        );
+        bitmap.close();
+        emit('encoding', 95);
+        if (sized) return withLadderMeta(sized, format, actualColorSpace);
+        return { blob, width, height, mimeType: format, colorSpace: actualColorSpace };
+      }
       bitmap.close();
       emit('encoding', 95);
-      if (sized) {
-        return withLadderMeta(sized, format, actualColorSpace);
-      }
-      // Ladder failed (no blob produced) — fall back to the plain encode.
       return { blob, width, height, mimeType: format, colorSpace: actualColorSpace };
-    }
-    bitmap.close();
-    emit('encoding', 95);
-
-    return { blob, width, height, mimeType: format, colorSpace: actualColorSpace };
     } finally {
-      // v1.6.3: a pre-decoded bitmap handed over by the main thread is owned by
-      // this call — always release it (ImageBitmap.close() is idempotent).
       preDecodedBitmap?.close();
     }
   },
@@ -338,44 +359,24 @@ const api: ImageWorkerApi = {
   async getWorkerCapabilities() {
     let hasOffscreenCanvas = false;
     try {
-      const c = new OffscreenCanvas(1, 1);
-      hasOffscreenCanvas = c.getContext('2d') !== null;
-    } catch {
-      hasOffscreenCanvas = false;
-    }
-
+      hasOffscreenCanvas = new OffscreenCanvas(1, 1).getContext('2d') !== null;
+    } catch {}
     const hasWebCodecs =
-      typeof VideoEncoder !== 'undefined' &&
-      typeof ImageDecoder !== 'undefined';
-
+      typeof VideoEncoder !== 'undefined' && typeof ImageDecoder !== 'undefined';
     let hasCreateImageBitmap = false;
     try {
       hasCreateImageBitmap = typeof createImageBitmap === 'function';
-    } catch {
-      hasCreateImageBitmap = false;
-    }
-
+    } catch {}
     return { hasOffscreenCanvas, hasWebCodecs, hasCreateImageBitmap };
   },
 
-  /**
-   * End-to-end roundtrip probe: decode a 1x1 PNG, draw it, encode it.
-   * Catches environment-specific bugs (e.g. Chrome module-worker detach)
-   * that simple feature detection misses.
-   */
   async probeWorkerPath(): Promise<boolean> {
-    // 1x1 transparent PNG
     const tinyPng = new Blob(
       [
-        new Uint8Array([
-          0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00,
-          0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
-          0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89,
-          0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63,
-          0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4,
-          0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60,
-          0x82,
-        ]),
+        Uint8Array.from(
+          atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg=='),
+          (c) => c.charCodeAt(0),
+        ),
       ],
       { type: 'image/png' },
     );
@@ -393,6 +394,15 @@ const api: ImageWorkerApi = {
     } finally {
       bitmap?.close();
     }
+  },
+
+  async runCodec(descriptor, args, options) {
+    return withTransfer(await runWasmCodec(descriptor, args ?? {}, options ?? {}));
+  },
+
+  async registerCodec(descriptor) {
+    await loadCodecGlue(descriptor);
+    return true;
   },
 };
 

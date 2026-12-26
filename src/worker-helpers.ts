@@ -278,6 +278,14 @@ export function applyExifOrientation(
  * @param format MIME type ('image/jpeg', 'image/webp', 'image/png')
  * @param quality 0..1 (used for JPEG/WebP)
  */
+/** v2.1.0: optional encoder override (custom codec) for an OffscreenCanvas surface. */
+export type OffscreenBlobEncoder = (
+  canvas: OffscreenCanvas,
+  width: number,
+  height: number,
+  quality: number,
+) => Promise<Blob>;
+
 export async function encodeViaOffscreenCanvas(
   bitmap: ImageBitmap,
   format: string,
@@ -288,6 +296,8 @@ export async function encodeViaOffscreenCanvas(
   colorSpace: ColorSpace = 'srgb',
   /** v1.6.0: background fill for opaque output formats (JPEG only). */
   backgroundColor?: string,
+  /** v2.1.0: custom codec encoder (overrides canvas.convertToBlob). */
+  encodeCanvas?: OffscreenBlobEncoder,
 ): Promise<Blob> {
   const { width, height } = bitmap;
   const { canvas: offscreen, ctx } = createCanvas2D(width, height, colorSpace);
@@ -317,7 +327,9 @@ export async function encodeViaOffscreenCanvas(
   if (sharpen !== undefined && sharpen > 0) {
     sharpenInPlace(ctx, sharpen, width, height, colorSpace);
   }
-  return await canvas.convertToBlob({ type: format, quality });
+  return encodeCanvas
+    ? await encodeCanvas(canvas, width, height, quality)
+    : await canvas.convertToBlob({ type: format, quality });
 }
 
 /**
@@ -836,6 +848,8 @@ export async function encodeOffscreenWithTransforms(
     /** v1.6.0: background fill for JPEG output. */
     backgroundColor?: string;
   },
+  /** v2.1.0: custom codec encoder (overrides canvas.convertToBlob). */
+  encodeCanvas?: OffscreenBlobEncoder,
 ): Promise<{ blob: Blob; width: number; height: number }> {
   const srcW = source.width;
   const srcH = source.height;
@@ -904,7 +918,9 @@ export async function encodeOffscreenWithTransforms(
     sharpenInPlace(ctx, opts.sharpen, finalW, finalH, cs);
   }
 
-  const blob = await canvas.convertToBlob({ type: format, quality });
+  const blob = encodeCanvas
+    ? await encodeCanvas(canvas, finalW, finalH, quality)
+    : await canvas.convertToBlob({ type: format, quality });
   return { blob, width: finalW, height: finalH };
 }
 
@@ -991,6 +1007,8 @@ export async function encodeWithTargetSize(
   ladder?: TargetSizeLadderOptions,
   /** v2.0.1 perf: blob already encoded at (width×height, baseQuality) — reused as probe #1. */
   initialBlob?: Blob,
+  /** v2.1.0: custom codec encoder (overrides canvas.convertToBlob). */
+  encodeCanvas?: OffscreenBlobEncoder,
 ): Promise<TargetSizeLadderResult | null> {
   const targetBytes = maxMB * 1024 * 1024;
   const useTransform = transform !== undefined && (transform.rotate !== undefined || transform.mirror !== undefined);
@@ -1003,7 +1021,7 @@ export async function encodeWithTargetSize(
     (w, h, opts) => {
       const { canvas: stepCanvas, ctx } = createCanvas2D(w, h, opts.colorSpace);
       const canvas = stepCanvas as OffscreenCanvas;
-      if (!ctx) throw new Error('Canvas2D context unavailable');
+      if (!ctx) throw new Error('No 2D context');
       if (useTransform) {
         drawTransformed(ctx, source, w, h, transform);
       } else {
@@ -1022,7 +1040,10 @@ export async function encodeWithTargetSize(
       fillBackgroundBehind(ctx, w, h, opts.mimeType, opts.backgroundColor);
       return canvas;
     },
-    (canvas, mimeType, q) => canvas.convertToBlob({ type: mimeType, quality: q }),
+    (canvas, mimeType, q) =>
+      encodeCanvas
+        ? encodeCanvas(canvas, canvas.width, canvas.height, q)
+        : canvas.convertToBlob({ type: mimeType, quality: q }),
   );
   try {
     return await shrinkToTargetSize(

@@ -832,5 +832,86 @@ export function installSmokeApi() {
         delete window.__IC_REFERENCE_DECODER;
       }
     },
+
+    /**
+     * v2.1.0 — real WorkerPool custom codec paths:
+     * 1. custom encoder descriptor (codec-worker + target-size-free encode)
+     * 2. custom worker decoder descriptor (decode via runCodec → canvas-main)
+     */
+    async codecWorkerProbe({ fixtureBase64 }) {
+      const glueUrl = new URL('/test/codec-glue.mjs', document.baseURI).href;
+      const svc = new ImageCompression();
+      try {
+        const encoder = {
+          id: 'browser-jpeg-encoder',
+          mimeType: 'image/jpeg',
+          execution: 'worker',
+          encode: async () => new Uint8Array([1]),
+          workerDescriptor: {
+            id: 'browser:jpeg',
+            kind: 'encoder',
+            mimeTypes: ['image/jpeg'],
+            glueUrl,
+            entryExport: 'encode_jpeg',
+            signature: ['rgba', 'width', 'height', 'quality', 'progressive', 'chroma444', 'maxPixels'],
+            guard: 'check_dimensions',
+            defaultOptions: {quality: 75, progressive: true, chroma444: true, maxPixels: 50000000},
+          },
+        };
+        const file = base64ToFile(fixtureBase64, 'big.jpg');
+        const encRes = await svc.compress(file, {
+          format: 'image/jpeg',
+          quality: 0.5,
+          codecs: [encoder],
+        });
+        const enc = {
+          ok: encRes.path === 'codec-worker' && encRes.compressedSize === 50,
+          path: encRes.path,
+          bytes: encRes.compressedSize,
+        };
+
+        const box = new Uint8Array(16);
+        box.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70], 0);
+        for (let i = 0; i < 4; i++) box[8 + i] = 'heic'.charCodeAt(i);
+        let mainFallback = false;
+        const decoder = {
+          id: 'browser-heic-decoder',
+          mimeTypes: ['image/heic'],
+          execution: 'worker',
+          decode: async () => {
+            mainFallback = true;
+            throw new Error('main fallback should not run');
+          },
+          workerDescriptor: {
+            id: 'browser:heic-decoder',
+            kind: 'decoder',
+            mimeTypes: ['image/heic'],
+            glueUrl,
+            entryExport: 'decode_heic',
+            signature: ['bytes'],
+            defaultOptions: {},
+          },
+        };
+        const decRes = await svc.compress(new File([box], 'fake.heic', {type: ''}), {
+          format: 'image/jpeg',
+          quality: 0.8,
+          codecs: [decoder],
+        });
+        const dec = {
+          ok: decRes.path !== 'server-fallback' && decRes.width === 2 && decRes.height === 2 && !mainFallback,
+          path: decRes.path,
+          width: decRes.width,
+          height: decRes.height,
+          mainFallback,
+        };
+        delete window.__IC_CODEC_CALLS;
+        return {ok: enc.ok && dec.ok, enc, dec};
+      } catch (err) {
+        return {ok: false, error: err instanceof Error ? err.message : String(err)};
+      } finally {
+        svc.dispose();
+        delete window.__IC_CODEC_CALLS;
+      }
+    },
   };
 }

@@ -31,10 +31,10 @@ webcodecs-worker → offscreen-worker → canvas-main → server-fallback
 
 | | |
 |---|---|
-| **Size** | Main bundle 15.5 kB brotlied, Worker 5.2 kB, zero runtime dependencies |
+| **Size** | Main bundle 17.7 kB brotlied, Worker 5.4 kB brotlied (< 6 KB gzip), zero runtime dependencies |
 | **Speed** | WebCodecs decode and encode inside a tier-sized Web Worker pool with surface caching and Transferable buffers — no main-thread jank |
 | **Predictable size** | `maxSizeMB` uses log-linear quality search followed by a dimension ladder until the output fits; `targetSizeStrict` continues until the budget is met. Outcome is machine-readable (`targetMet`, `outputQuality`, `outputScale`) |
-| **Formats** | AVIF / WebP / JPEG / PNG output with automatic fallback when the browser cannot encode; HEIC decode (native `ImageDecoder`, optional `heic2any`) |
+| **Formats** | AVIF / WebP / JPEG / PNG output with automatic fallback when the browser cannot encode; HEIC decode (native `ImageDecoder`, optional `heic2any`); pluggable decoder/encoder codecs (HEIC, AVIF, custom WASM via `codecs`) |
 | **Safety** | Decompression-bomb guard (`maxPixels`, header-only), `AbortSignal` cancellation (in-flight and queued), stable `CompressionError` codes, animated-image handling |
 | **API** | Promise class and native `AsyncIterable` streams, bounded batch concurrency, `compressAllSettled`, stateless helpers, `using` disposal, responsive `<picture>` helper |
 | **Image controls** | Multi-step downscale, `sharpen`, `qualityBoost`, Display P3 opt-in, JPEG `backgroundColor`, EXIF auto-rotation, manual rotate, mirror, exact resize |
@@ -75,7 +75,7 @@ const result = await svc.compress(file, { quality: 0.85, maxWidthOrHeight: 2048 
 
 console.log(result.file.name);       // "photo.jpg"
 console.log(result.compressedSize);  // bytes
-console.log(result.path);            // "webcodecs-worker" | "offscreen-worker" | "canvas-main" | "server-fallback"
+console.log(result.path);            // "webcodecs-worker" | "offscreen-worker" | "codec-worker" | "canvas-main" | "codec-main" | "server-fallback"
 
 svc.dispose(); // terminate idle and active workers
 ```
@@ -114,6 +114,150 @@ const results = await svc.compressAll(files, { maxSizeMB: 2, maxConcurrency: 4 }
 // Per-file results, never rejects
 import { compressImagesSettled } from '@gkzlabs/image-compression';
 const settled = await compressImagesSettled(files);
+```
+
+## Pluggable codecs (HEIC, AVIF, Custom WASM)
+
+v2.1.0 adds a codec-agnostic registry. Pass `codecs` to `compress()` / `compressAll()` / `compressAll$()` or to `new ImageCompression({codecs})`:
+
+- **Encoders** (`ImageEncoderCodec`) take priority over the native browser encoder for a matching output format (selected by `format` — or its alias `outputType`). A `workerDescriptor` runs the encoder inside the WorkerPool; target-size ladders stay in the Worker; without a descriptor the `encode()` function runs on the main thread (`path: 'codec-main'`).
+- **Decoders** (`ImageDecoderCodec`) are matched by MIME type + magic bytes (`ftypheic`, `ftypheix`, `ftypmif1`, JXL) before native `createImageBitmap` / `heic2any`. `execution: 'main'` decodes on the main thread and transfers an `ImageBitmap` to the WorkerPool zero-copy. `execution: 'worker'` runs in the WorkerPool **only when** the codec has a data-only `workerDescriptor`; a function-only codec (no descriptor) cannot be posted to a Worker (functions are not structured-cloneable) and automatically falls back to the main thread.
+
+> For CSP-strict pages, `glueUrl` / `wasmUrl` in a `WorkerCodecDescriptor` must be absolute same-origin URLs (no `blob:` / `data:`). The core worker loads glue with `import()` in a module Worker.
+
+### First-party adapter: `@gkzlabs/image-compression/codecs/gkzlabs`
+
+Requires the optional peer `@gkzlabs/image-codecs@^0.6.1 || ^1.0.0`:
+
+```bash
+npm i @gkzlabs/image-codecs
+```
+
+```ts
+import { compress, ImageCompression } from '@gkzlabs/image-compression';
+import { createGkzCodecs } from '@gkzlabs/image-compression/codecs/gkzlabs';
+
+const gkz = await createGkzCodecs({
+  avif: {quality: 55, speed: 6},
+  png: {level: 2},
+  jpeg: {quality: 80, chromaSubsampling: '4:2:0'},
+  webgpu: true, // optional; probes WebGPU first and falls back to WASM
+});
+
+try {
+  // `outputType` is an alias of `format`; both accept image/avif, image/png, image/jpeg, image/webp.
+  const result = await compress(file, {
+    maxSizeMB: 0.5,
+    outputType: 'image/avif',
+    codecs: gkz.codecs,
+    accelerator: gkz.accelerator,
+  });
+} finally {
+  gkz.dispose(); // also supports `using gkz = await createGkzCodecs(...)`
+}
+```
+
+The adapter returns `{codecs, accelerator?, dispose()}` with data-only `workerDescriptor`s (absolute `glueUrl` / `wasmUrl`, shared `WebAssembly.Module` prepared once and hydrated per Worker after idle teardown). `webgpu` runs `probeWebGpu()` first (default `rejectFallbackAdapter: true`), performs pre-processing on the main thread when available, and auto-falls back when WebGPU is missing.
+
+### HEIC decoder with `libheif-js` (recommended for batch)
+
+`libheif-js` is WASM. **To decode in parallel across the WorkerPool, supply a `workerDescriptor`** (a data-only glue module exporting a decode entry). Function-only codecs are not transferable to a Worker, so the library automatically runs them on the main thread even when `execution: 'worker'` is set:
+
+```ts
+import type { ImageDecoderCodec } from '@gkzlabs/image-compression';
+
+/** Function-only HEIC/HEIF decoder — automatically falls back to Main Thread when no workerDescriptor exists. */
+export function createLibheifDecoder(): ImageDecoderCodec {
+  let decoderPromise: Promise<{ HeifDecoder: any }> | null = null;
+
+  const getLibheif = () => {
+    decoderPromise ??= import('libheif-js/wasm-bundle').then((m) =>
+      typeof m.default === 'function' ? m.default() : m.default ?? m,
+    );
+    return decoderPromise;
+  };
+
+  return {
+    id: 'libheif-js',
+    mimeTypes: ['image/heic', 'image/heif'],
+    execution: 'worker', // runs in WorkerPool only if a workerDescriptor is attached; otherwise main-thread fallback
+
+    async decode(input: Uint8Array) {
+      const { HeifDecoder } = await getLibheif();
+      const decoder = new HeifDecoder();
+      const images = decoder.decode(input);
+
+      if (!images?.length) {
+        throw new Error('Failed to decode HEIC image: no frames found');
+      }
+
+      const image = images[0];
+      try {
+        const width: number = image.get_width();
+        const height: number = image.get_height();
+        const data = new Uint8ClampedArray(width * height * 4);
+
+        await new Promise<void>((resolve, reject) => {
+          image.display({ data, width, height }, (displayData: unknown) => {
+            if (!displayData) {
+              reject(new Error('libheif-js failed to render RGBA frame'));
+              return;
+            }
+            resolve();
+          });
+        });
+
+        return { data, width, height };
+      } finally {
+        // คืนหน่วยความจำ WASM ทุกครั้ง
+        for (const frame of images) frame.free?.();
+      }
+    },
+  };
+}
+```
+
+To run a custom HEIC decoder in the WorkerPool, wrap its WASM entry in a same-origin module (a `workerDescriptor` with `kind: 'decoder'`, `glueUrl`, `entryExport` and a `signature` naming the arguments, e.g. `['bytes']`) and return `{ data, width, height }` or an `ImageBitmap`.
+
+### HEIC decoder with `heic2any` (Main Thread)
+
+`heic2any` relies on DOM/Canvas, so use `execution: 'main'` — the decoded `ImageBitmap` is transferred into the WorkerPool zero-copy:
+
+```ts
+import type { ImageDecoderCodec } from '@gkzlabs/image-compression';
+
+export function createHeic2AnyDecoder(): ImageDecoderCodec {
+  return {
+    id: 'heic2any',
+    mimeTypes: ['image/heic', 'image/heif'],
+    execution: 'main', // required: heic2any depends on DOM/Canvas
+
+    async decode(input: Uint8Array, mimeType: string): Promise<ImageBitmap> {
+      const { default: heic2any } = await import('heic2any');
+      const blob = new Blob([input as BlobPart], { type: mimeType || 'image/heic' });
+      const converted = await heic2any({ blob, toType: 'image/png' });
+      const outBlob = Array.isArray(converted) ? converted[0] : converted;
+      return createImageBitmap(outBlob);
+    },
+  };
+}
+```
+
+Decoder + encoder together:
+
+```ts
+const gkz = await createGkzCodecs({avif: true, webgpu: true});
+const heicDecoder = createHeic2AnyDecoder();
+try {
+  const result = await compress(heicFile, {
+    maxSizeMB: 0.5,
+    outputType: 'image/avif',
+    codecs: [heicDecoder, ...gkz.codecs],
+    accelerator: gkz.accelerator,
+  });
+} finally {
+  gkz.dispose();
+}
 ```
 
 ## Recipes
@@ -309,6 +453,9 @@ import { CompressionError } from '@gkzlabs/image-compression';
 | `keepAspectRatio` | `boolean` | `false` | With both `width` + `height`: fit-within instead of stretching |
 | `quality` | `number` | `0.85` | JPEG / WebP / AVIF quality, `0..1` |
 | `format` | `'image/jpeg' \| 'image/webp' \| 'image/png' \| 'image/avif'` | `'image/jpeg'` | Output format |
+| `outputType` | same as `format` | — | v2.1.0 alias for `format` |
+| `codecs` | `(ImageDecoderCodec \| ImageEncoderCodec)[]` | — | v2.1.0 pluggable codecs (matched by MIME / magic bytes; encoders win over native) |
+| `accelerator` | `WebGpuAccelerator` | — | v2.1.0 optional WebGPU pre-processing (main thread only, auto-fallback) |
 | `maxSizeMB` | `number` | — | Target maximum output size. Log-linear quality search, then dimension ladder |
 | `targetSizeStrict` | `boolean` | `false` | Keep shrinking past the default floors until the budget is met (≤64 probes) |
 | `minQuality` | `number` | `0.2` (`0.05` strict) | Lowest quality the `maxSizeMB` ladder may probe |
@@ -384,7 +531,7 @@ Measured on the same 1920×1080 landscape photo (libwebp 1.3 / libaom 3.8):
 
 - **`image/webp` for uploads** — ~30% smaller than JPEG at similar encode cost, the best size/speed trade-off for real-time browser compression.
 - `image/jpeg` — only when the downstream server or API requires JPEG exactly.
-- `image/avif` — smallest output, but AVIF encode is ~24× slower than WebP and major browsers (Chrome, Safari, Firefox) do not yet expose native Canvas AVIF *encoding*. The library probes native support and falls back to WebP/JPEG automatically. For true AVIF output, transcode server-side or at build time.
+- `image/avif` — smallest output, but native Canvas AVIF *encoding* is still missing in major browsers, so the default cascade falls back to WebP/JPEG automatically. v2.1.0 adds in-browser AVIF encoding via the optional `@gkzlabs/image-codecs` adapter (`createGkzCodecs({avif: true})` + `codecs`); without the adapter, transcode AVIF server-side or at build time.
 - `image/png` — lossless or transparency needs only (largest output).
 
 ## Benchmarks

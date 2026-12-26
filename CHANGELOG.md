@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-26
+
+### Added
+
+- **Pluggable codec registry (`src/codecs/registry.ts`)** — codec-agnostic `ImageDecoderCodec` / `ImageEncoderCodec` types + `codecs` option on `CompressionOptions` and `ImageCompressionConfig`; `accelerator` option; `outputType` alias for `format`.
+- **Data-only `WorkerCodecDescriptor`** — `id`, `kind`, `mimeTypes`, absolute same-origin `glueUrl`, `entryExport`, optional `wasmModule` / `wasmUrl` / `defaultOptions` (+ legacy `@gkzlabs/image-codecs@0.6.1` metadata fields). Nothing non-cloneable crosses `postMessage`.
+- **Decoder hook** — MIME + magic-byte detection (`ftypheic`, `ftypheix`, `ftypmif1`, JXL) before native decode/`heic2any`; `execution: 'main'` transfers an `ImageBitmap` to the WorkerPool, `execution: 'worker'` uses the WorkerPool when a data-only descriptor is present, and function-only codecs automatically fall back to the main thread.
+- **Encoder hook** — registered encoders take priority over native cascade for a matching format; run in `codec-worker` (WorkerPool) or `codec-main` (main thread), including the target-size ladder (`initialBase` / `lowestFailed` reuse preserved).
+- **First-party subpath `@gkzlabs/image-compression/codecs/gkzlabs`** — `createGkzCodecs()` wraps `@gkzlabs/image-codecs@^0.6.1 || ^1.0.0` AVIF/PNG/JPEG encoders with absolute URLs, optional WebGPU probe/accelerator, `dispose()` and `Symbol.dispose`. Package exports `.js` / `.cjs` / `.d.ts`; peer dependency is optional.
+- **WorkerPool codec protocol** — `registerCodec` / `runCodec` RPC, per-worker hydration tracking (`hydrated` set) so codecs re-register after idle teardown, shared `WebAssembly.Module` compiled once on the main thread, `DataCloneError` retry with `wasmUrl` only, and zero-copy typed-array transfer with subarray-view guard.
+
+### Changed
+
+- Worker bundle is minified without `keepNames` and kept **< 6,000 bytes gzip** (no codec library imported into `src/worker.ts`).
+- `toPictureSet()` advertises AVIF `<source>` when a custom AVIF encoder is registered even if native encoding is unavailable.
+
+### Tests
+
+- Registry selection/magic sniffing, custom main-thread encoder (priority, `outputType`, target-size, accelerator pre-processing), mock HEIC decoder (main + worker), worker custom encoder/target-size ladder, hydration + re-hydration after worker respawn, `DataCloneError` fallback, subarray transfer guard, `toPictureSet()` custom AVIF, SSR Node import, and real `@gkzlabs/image-codecs@0.6.1` AVIF/PNG/JPEG integration with WebGPU auto-fallback.
+
 ## [2.0.1] - 2026-12-26
 
 ### Fixed

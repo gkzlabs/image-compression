@@ -26,6 +26,7 @@ import { DISPOSE_SYMBOL, type MaybeDisposable } from './disposable';
 import { CompressionError, type CompressionOptions, type OutputFormat } from './types';
 import { ImageCompression } from './service';
 import { canEncodeFormat } from './worker-helpers';
+import { findEncoderCodec } from './codecs/registry';
 
 export interface PictureSource {
   /** MIME type used in the `<source type="...">` attribute. */
@@ -97,7 +98,10 @@ export async function toPictureSet(
     const sources: PictureSource[] = [];
     for (const format of MODERN_FORMATS) {
       if (format === fallbackFormat) continue;
-      if (!(await canEncodeFormat(format))) continue;
+      // v2.1.0: a registered encoder makes this format available even when the
+      // browser has no native encoder (e.g. AVIF via @gkzlabs/image-codecs).
+      const hasRegisteredEncoder = findEncoderCodec(options.codecs, format) !== undefined;
+      if (!hasRegisteredEncoder && !(await canEncodeFormat(format))) continue;
       try {
         sources.push(await encode(format));
       } catch {

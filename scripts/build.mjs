@@ -31,6 +31,17 @@ const pkg = JSON.parse(readFileSync('./package.json', 'utf8'));
 const version = pkg.version;
 const outdir = './dist';
 
+/** Recursively list files under a directory (declaration imports live in subdirs too). */
+function walk(dir) {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walk(path));
+    else out.push(path);
+  }
+  return out;
+}
+
 console.log(`[build] Building ${pkg.name}@${version}`);
 
 // Clean dist
@@ -47,13 +58,12 @@ execSync('npx tsc -p tsconfig.build.json', { stdio: 'inherit' });
 // specifier, then write the CJS types entry (`require` condition) that
 // re-exports the same API surface. Verified with publint + attw.
 let rewrittenDecls = 0;
-for (const file of readdirSync(outdir)) {
-  if (!file.endsWith('.d.ts')) continue;
-  const path = join(outdir, file);
+for (const path of walk(outdir)) {
+  if (!path.endsWith('.d.ts')) continue;
   const src = readFileSync(path, 'utf8');
   const out = src.replace(
-    /(\bfrom\s+|\bimport\s*\(\s*)(['"])\.\/([^'"]+?)\2/g,
-    (m, lead, q, spec) => (spec.endsWith('.js') ? m : `${lead}${q}./${spec}.js${q}`),
+    /(\bfrom\s+|\bimport\s*\(\s*)(['"])(\.\.?\/[^'"]+?)\2/g,
+    (m, lead, q, spec) => (spec.endsWith('.js') ? m : `${lead}${q}${spec}.js${q}`),
   );
   if (out !== src) {
     writeFileSync(path, out);
@@ -61,7 +71,8 @@ for (const file of readdirSync(outdir)) {
   }
 }
 writeFileSync(join(outdir, 'index.d.cts'), "export * from './index.js';\n");
-console.log(`[build] ✓ Declarations normalised (${rewrittenDecls} files) + dist/index.d.cts`);
+writeFileSync(join(outdir, 'codecs', 'gkzlabs.d.cts'), "export * from './gkzlabs.js';\n");
+console.log(`[build] ✓ Declarations normalised (${rewrittenDecls} files) + index.d.cts + codecs/gkzlabs.d.cts`);
 
 // Step 2: Bundle worker.ts into a standalone ESM file (dist/worker.js) —
 // the single worker artifact shipped to consumers.
@@ -82,10 +93,10 @@ const workerResult = await build({
   platform: 'browser',
   external: ['heic2any'],
   sourcemap: false,
-  // v1.6.1: minify the shipped artifact; keepNames keeps class/function names
-  // in stack traces (CompressionError.name is set explicitly regardless).
+  // v2.1.0: keep worker under the strict 6 KB gzip budget — identifiers are
+  // minified; CompressionError sets `.name` explicitly, so stack names stay clear.
   minify: true,
-  keepNames: true,
+  keepNames: false,
 });
 
 // Save standalone worker.js (kept for @gkzlabs/image-compression/worker exports)
@@ -121,9 +132,8 @@ await build({
 
 // Step 4: ESM — rewrite relative imports to .js extensions (Node ESM requirement)
 console.log('[build] Rewriting relative imports to .js extensions...');
-for (const file of readdirSync(outdir)) {
-  if (!file.endsWith('.js') || file.endsWith('.js.map')) continue;
-  const path = `${outdir}/${file}`;
+for (const path of walk(outdir)) {
+  if (!path.endsWith('.js') || path.endsWith('.js.map')) continue;
   let src = readFileSync(path, 'utf8');
   src = src.replace(/from\s+(['"])(\.\/[^'"]+)\1/g, (_m, q, p) => {
     return `from ${q}${p}.js${q}`;
@@ -157,6 +167,37 @@ let cjsSrc = readFileSync(cjsFile, 'utf8');
 // CJS keeps relative requires as-is (no extension rewrite needed by Node).
 writeFileSync(cjsFile, cjsSrc);
 console.log(`[build] ✓ CJS bundle: ${cjsFile}`);
+
+// Step 4c: first-party adapter subpath (`@gkzlabs/image-compression/codecs/gkzlabs`).
+// The optional peer `@gkzlabs/image-codecs` stays external so its per-format
+// WASM modules are only loaded by consumers that opt into this subpath.
+console.log('[build] Bundling codecs/gkzlabs subpath...');
+const gkzExternals = ['@gkzlabs/image-codecs', '@gkzlabs/image-codecs/*'];
+await build({
+  entryPoints: ['./src/codecs/gkzlabs.ts'],
+  bundle: true,
+  format: 'esm',
+  outfile: `${outdir}/codecs/gkzlabs.js`,
+  target: ['es2022'],
+  platform: 'browser',
+  external: gkzExternals,
+  sourcemap: true,
+  minify: true,
+  keepNames: true,
+});
+await build({
+  entryPoints: ['./src/codecs/gkzlabs.ts'],
+  bundle: true,
+  format: 'cjs',
+  outfile: `${outdir}/codecs/gkzlabs.cjs`,
+  target: ['es2022'],
+  platform: 'browser',
+  external: gkzExternals,
+  sourcemap: true,
+  minify: true,
+  keepNames: true,
+});
+console.log('[build] ✓ subpath: dist/codecs/gkzlabs.js + gkzlabs.cjs');
 
 // Step 5: remove test-only artifacts from dist (src/__stubs__ is used by
 // vitest via alias, never shipped to consumers)

@@ -1,6 +1,6 @@
 {
   "name": "@gkzlabs/image-compression",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Browser image compression with WebCodecs, OffscreenCanvas & Workers. AVIF, WebP, JPEG, PNG, HEIC. Zero dependencies.",
   "author": "gkzlabs",
   "repository": {
@@ -38,6 +38,16 @@
       "types": "./dist/worker.d.ts",
       "default": "./dist/worker.js"
     },
+    "./codecs/gkzlabs": {
+      "import": {
+        "types": "./dist/codecs/gkzlabs.d.ts",
+        "default": "./dist/codecs/gkzlabs.js"
+      },
+      "require": {
+        "types": "./dist/codecs/gkzlabs.d.cts",
+        "default": "./dist/codecs/gkzlabs.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "typesVersions": {
@@ -47,6 +57,9 @@
       ],
       "worker.js": [
         "dist/worker.d.ts"
+      ],
+      "codecs/gkzlabs": [
+        "dist/codecs/gkzlabs.d.ts"
       ]
     }
   },
@@ -102,15 +115,20 @@
     "node": ">=18"
   },
   "peerDependencies": {
-    "heic2any": "^0.0.4"
+    "heic2any": "^0.0.4",
+    "@gkzlabs/image-codecs": "^0.6.1 || ^1.0.0"
   },
   "peerDependenciesMeta": {
     "heic2any": {
+      "optional": true
+    },
+    "@gkzlabs/image-codecs": {
       "optional": true
     }
   },
   "devDependencies": {
     "@fast-check/vitest": "^0.6.2",
+    "@gkzlabs/image-codecs": "^0.6.1",
     "@napi-rs/canvas": "1.0.10",
     "@size-limit/file": "^14.3.0",
     "@types/node": "^22.20.8",

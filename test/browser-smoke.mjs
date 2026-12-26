@@ -538,6 +538,27 @@ async function main() {
     } else {
       record('v2.0.1 initialBase pixel parity main (mirror + sharpen + bg)', 'FAIL', JSON.stringify(parityMain).slice(0, 260));
     }
+
+    // v2.1.0 — real WorkerPool custom codec descriptors (encoder + decoder)
+    const codecs = await page.evaluate(
+      ({ fixtureBase64, timeoutMs }) =>
+        Promise.race([
+          window.__icSmoke.codecWorkerProbe({ fixtureBase64 }),
+          new Promise((resolve) => setTimeout(() => resolve({ hung: true }), timeoutMs)),
+        ]),
+      { fixtureBase64, timeoutMs: CASE_TIMEOUT_MS },
+    );
+    if (codecs.hung) {
+      record('v2.1.0 worker codec descriptors (encoder + decoder)', 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);
+    } else if (codecs.ok) {
+      record(
+        'v2.1.0 worker codec descriptors (encoder + decoder)',
+        'PASS',
+        `enc path=${codecs.enc.path} bytes=${codecs.enc.bytes} · dec path=${codecs.dec.path} ${codecs.dec.width}x${codecs.dec.height}`,
+      );
+    } else {
+      record('v2.1.0 worker codec descriptors (encoder + decoder)', 'FAIL', JSON.stringify(codecs).slice(0, 260));
+    }
   } finally {
     await browser.close();
     server.close();

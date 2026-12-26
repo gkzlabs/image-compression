@@ -1,4 +1,15 @@
 import { resolveConcurrency } from './concurrency';
+import {
+  canRunCodecInWorker,
+  findEncoderCodec,
+  resolveDecoderCodec,
+  type ImageCodecDecodeResult,
+  type ImageDecoderCodec,
+  type ImageEncoderCodec,
+  type WebGpuAccelerator,
+  type WorkerCodecDescriptor,
+} from './codecs/registry';
+import { prepareWorkerDescriptor, withoutWasmModule } from './codecs/worker-descriptor';
 import { detectCapabilities } from './capabilities';
 import {
   createCanvas2D,
@@ -42,6 +53,103 @@ interface RpcDisposable {
 interface PooledWorker extends PoolWorkerClient {
   proxy: ImageWorkerApi & RpcDisposable;
   raw: Worker;
+  /** Codec ids hydrated into this Worker incarnation (resets after idle teardown). */
+  hydrated: Set<string>;
+}
+
+function isDataCloneError(err: unknown): boolean {
+  return (
+    !!err &&
+    typeof err === 'object' &&
+    ((err as {name?: string}).name === 'DataCloneError' ||
+      String((err as {message?: string}).message ?? '').includes('DataCloneError'))
+  );
+}
+
+/** v2.1.0: normalize a decoder codec result (ImageBitmap or raw RGBA) to an ImageBitmap. */
+async function codecResultToBitmap(result: ImageCodecDecodeResult): Promise<ImageBitmap> {
+  const maybeBitmap = result as unknown as ImageBitmap;
+  if (
+    result &&
+    typeof (result as {close?: unknown}).close === 'function' &&
+    typeof (result as {width?: unknown}).width === 'number' &&
+    typeof (result as {height?: unknown}).height === 'number'
+  ) {
+    return maybeBitmap;
+  }
+  const {data, width, height} = result as {data: Uint8ClampedArray; width: number; height: number};
+  if (!data || !width || !height) throw new Error('Decoder codec returned invalid RGBA result');
+  const canvas: OffscreenCanvas | HTMLCanvasElement =
+    typeof OffscreenCanvas !== 'undefined'
+      ? new OffscreenCanvas(width, height)
+      : document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d') as
+    | CanvasRenderingContext2D
+    | OffscreenCanvasRenderingContext2D
+    | null;
+  if (!ctx) throw new Error('Canvas2D context unavailable for decoder codec result');
+  const imageData =
+    typeof (ctx as {createImageData?: unknown}).createImageData === 'function'
+      ? ctx.createImageData(width, height)
+      : new ImageData(width, height);
+  imageData.data.set(data);
+  ctx.putImageData(imageData, 0, 0);
+  if (
+    canvas instanceof OffscreenCanvas &&
+    typeof canvas.transferToImageBitmap === 'function'
+  ) {
+    return canvas.transferToImageBitmap();
+  }
+  return await createImageBitmap(canvas as unknown as ImageBitmapSource);
+}
+
+/** v2.1.0: optional main-thread WebGPU pre-processing (sharpen) before encoding. */
+async function preprocessWithAccelerator(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  accelerator: WebGpuAccelerator | undefined,
+  sharpen: number | undefined,
+): Promise<Uint8ClampedArray> {
+  if (!accelerator?.available || typeof accelerator.__runSteps !== 'function') return rgba;
+  if (!sharpen || sharpen <= 0) return rgba;
+  try {
+    const steps = [{op: 'sharpen', kind: 'sharpen', sigma: 1, amount: sharpen}];
+    const result = (await accelerator.__runSteps(
+      {rgba: new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength), width, height},
+      steps,
+    )) as {image?: {rgba: Uint8Array; width: number; height: number}} | null;
+    if (
+      result?.image?.width === width &&
+      result.image.height === height &&
+      result.image.rgba
+    ) {
+      const out = result.image.rgba;
+      return new Uint8ClampedArray(out.buffer, out.byteOffset, out.byteLength);
+    }
+  } catch {
+    // Auto-fallback to the CPU pixels when WebGPU fails.
+  }
+  return rgba;
+}
+
+/** v2.1.0: encode an HTMLCanvasElement's pixels through a main-thread encoder codec. */
+async function encodeCanvasWithMainCodec(
+  canvas: HTMLCanvasElement,
+  codec: ImageEncoderCodec,
+  mimeType: string,
+  quality: number,
+  accelerator?: WebGpuAccelerator,
+  sharpen?: number,
+): Promise<Blob> {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas2D context unavailable for codec encode');
+  let rgba: Uint8ClampedArray = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  rgba = await preprocessWithAccelerator(rgba, canvas.width, canvas.height, accelerator, sharpen);
+  const bytes = await codec.encode(rgba, canvas.width, canvas.height, {quality});
+  return new Blob([bytes as BlobPart], {type: mimeType});
 }
 
 /** v1.4.0: target-size metadata a path may already carry on its partial result. */
@@ -215,7 +323,8 @@ export class ImageCompression {
       options.mirror !== undefined ||
       options.width !== undefined ||
       options.height !== undefined;
-    const isWorkerPath = path === 'webcodecs-worker' || path === 'offscreen-worker';
+    const isWorkerPath =
+      path === 'webcodecs-worker' || path === 'offscreen-worker' || path === 'codec-worker';
     return isWorkerPath && hasManualTransform;
   }
 
@@ -231,7 +340,8 @@ export class ImageCompression {
     options: CompressionOptions,
   ): boolean {
     const wantsTargetSize = (options.maxSizeMB ?? 0) > 0;
-    const isWorkerPath = path === 'webcodecs-worker' || path === 'offscreen-worker';
+    const isWorkerPath =
+      path === 'webcodecs-worker' || path === 'offscreen-worker' || path === 'codec-worker';
     return isWorkerPath && wantsTargetSize;
   }
 
@@ -253,7 +363,11 @@ export class ImageCompression {
     if (fileSize < ImageCompression.WORKER_SIZE_THRESHOLD_BYTES) return false;
     const forced = options.forcePath;
     if (forced !== undefined) {
-      return forced === 'webcodecs-worker' || forced === 'offscreen-worker';
+      return (
+        forced === 'webcodecs-worker' ||
+        forced === 'offscreen-worker' ||
+        forced === 'codec-worker'
+      );
     }
     return true;
   }
@@ -412,6 +526,7 @@ export class ImageCompression {
     const client: PooledWorker = {
       proxy,
       raw,
+      hydrated: new Set<string>(),
       terminate: (reason?: Error): void => {
         try {
           proxy.__dispose?.(
@@ -442,6 +557,36 @@ export class ImageCompression {
       );
     });
     return client;
+  }
+
+  /**
+   * v2.1.0: hydrate a codec descriptor in a Worker slot before sending work.
+   * Tracks per-worker incarnation so idle teardown + respawn re-registers.
+   * If cloning the pre-compiled Module throws DataCloneError, retries with
+   * `wasmUrl` only (Worker compiles/fetches the fallback itself).
+   */
+  private async hydrateCodec(
+    client: PooledWorker,
+    descriptor: WorkerCodecDescriptor,
+  ): Promise<WorkerCodecDescriptor> {
+    const id = descriptor.id || descriptor.glueUrl;
+    if (!client.hydrated.has(id)) {
+      let registered = descriptor;
+      try {
+        await client.proxy.registerCodec(registered);
+      } catch (err) {
+        if (!isDataCloneError(err)) throw err;
+        const fallback = withoutWasmModule(descriptor);
+        if (!fallback.wasmUrl && !fallback.wasm) {
+          throw new Error(`Codec ${id} has no wasmUrl fallback after DataCloneError`);
+        }
+        await client.proxy.registerCodec(fallback);
+        registered = fallback;
+      }
+      client.hydrated.add(id);
+      return withoutWasmModule(registered);
+    }
+    return withoutWasmModule(descriptor);
   }
 
   /**
@@ -550,6 +695,18 @@ export class ImageCompression {
     file: File | Blob,
     options: CompressionOptions = {},
   ): Promise<CompressionResult> {
+    // v2.1.0: constructor-level codecs/accelerator defaults + outputType alias.
+    const mergedOptions: CompressionOptions = { ...options };
+    if (mergedOptions.codecs === undefined && this.config.codecs) {
+      mergedOptions.codecs = this.config.codecs;
+    }
+    if (mergedOptions.accelerator === undefined && this.config.accelerator) {
+      mergedOptions.accelerator = this.config.accelerator;
+    }
+    if (mergedOptions.format === undefined && mergedOptions.outputType !== undefined) {
+      mergedOptions.format = mergedOptions.outputType;
+    }
+    options = mergedOptions;
     const start = performance.now();
     const onProgress = options.onProgress;
 
@@ -645,6 +802,7 @@ export class ImageCompression {
      */
     let preDecodedBitmap: ImageBitmap | null = null;
     let heicDecodedViaBlob = false;
+    let decodedByCodec = false;
     const decodeHeicOnMain = async (): Promise<boolean> => {
       const decoded = await tryDecodeHEICInternal(file, { colorSpace: actualColorSpace });
       if (!decoded) return false;
@@ -661,7 +819,12 @@ export class ImageCompression {
     // Smart pass-through: skip compression if file is already small + correct format.
     // Saves CPU/RAM and preserves EXIF (no decode/re-encode).
     const requestedFormat = options.format ?? 'image/jpeg';
-    const targetFormat = await this.resolveOutputFormat(requestedFormat);
+    // v2.1.0: a custom encoder for the requested format takes priority over
+    // native `canEncodeFormat` probing/fallback.
+    const registeredEncoder = findEncoderCodec(options.codecs, requestedFormat);
+    const targetFormat = registeredEncoder
+      ? requestedFormat
+      : await this.resolveOutputFormat(requestedFormat);
     // Propagate the resolved format (e.g. AVIF → WebP fallback on browsers
     // that can't encode AVIF) so every downstream path encodes the SAME
     // format the pass-through check compared against.
@@ -722,6 +885,64 @@ export class ImageCompression {
       return this.makeServerResult(file, caps.tier, start, originalSize);
     }
 
+    // v2.1.0: registered decoder codec — MIME + magic bytes are checked before
+    // native createImageBitmap / HEIC decoders. Worker-capable decoders run in
+    // the WorkerPool; main-only decoders run here and the bitmap is transferred
+    // zero-copy to whichever path executes next.
+    if (options.codecs?.length) {
+      const resolved = await resolveDecoderCodec(options.codecs, file);
+      if (resolved) {
+        const codec: ImageDecoderCodec = resolved.codec;
+        emit({
+          stage: 'decoding',
+          percent: 12,
+          message: `Decoding ${resolved.mimeType} with codec ${codec.id}`,
+        });
+        let decoded: ImageCodecDecodeResult | null = null;
+        if (
+          codec.workerDescriptor &&
+          canRunCodecInWorker(codec) &&
+          caps.hasWorker
+        ) {
+          try {
+            const prepared = await prepareWorkerDescriptor(codec.workerDescriptor);
+            const raw = new Uint8Array(await file.arrayBuffer());
+            const pool = this.getPool(caps);
+            const out = await pool.execute(async (client) => {
+              const hydrated = await this.hydrateCodec(client, prepared);
+              return await client.proxy.runCodec(
+                hydrated,
+                {bytes: raw, mimeType: resolved.mimeType},
+                {},
+              );
+            });
+            decoded = out as ImageCodecDecodeResult;
+          } catch (err) {
+            console.warn('[ImageCompression] worker decoder codec failed, retrying on main:', err);
+          }
+        }
+        if (!decoded) {
+          try {
+            decoded = await codec.decode(
+              new Uint8Array(await file.arrayBuffer()),
+              resolved.mimeType,
+            );
+          } catch (err) {
+            console.warn('[ImageCompression] registered decoder codec failed:', err);
+          }
+        }
+        if (decoded) {
+          try {
+            preDecodedBitmap = await codecResultToBitmap(decoded);
+            decodedByCodec = true;
+            emit({stage: 'decoding', percent: 20, message: 'Decoded by registered codec'});
+          } catch (err) {
+            console.warn('[ImageCompression] decoder codec result could not be converted:', err);
+          }
+        }
+      }
+    }
+
     // HEIC pre-decode: try native ImageDecoder, fall back to heic2any (lazy import)
     // On success, the decoded JPEG replaces the HEIC file for the cascade.
     //
@@ -733,7 +954,7 @@ export class ImageCompression {
     // catch below falls back to this main-thread path before the next attempt.
     //
     // Devices without a Worker still pre-decode here (unchanged).
-    if (this.isHEICFile(file)) {
+    if (!decodedByCodec && this.isHEICFile(file)) {
       const workerOwnsHEIC = ImageCompression.heicDecodedByWorker(caps, {
         ...options,
         originalSize,
@@ -863,7 +1084,7 @@ export class ImageCompression {
         // the main thread again (a transferred bitmap is detached, so it can
         // never be reused after the Worker attempt) and hand the fresh bitmap
         // to the next path instead of failing the cascade.
-        if (this.isHEICFile(file) && !heicDecodedViaBlob) {
+        if (this.isHEICFile(file) && !heicDecodedViaBlob && !decodedByCodec) {
           const decoded = await decodeHeicOnMain();
           if (decoded) {
             emit({
@@ -1122,8 +1343,24 @@ export class ImageCompression {
          paths.push('canvas-main');
        }
 
+       // v2.1.0: registered encoder has priority over the native cascade.
+       const registered = findEncoderCodec(options.codecs, options.format ?? 'image/jpeg');
+       if (registered) {
+         if (
+           canRunCodecInWorker(registered) &&
+           !smallFile &&
+           caps.hasOffscreenCanvas &&
+           caps.hasWorker
+         ) {
+           return caps.hasCanvas2D
+             ? ['codec-worker', 'codec-main']
+             : ['codec-worker'];
+         }
+         if (caps.hasCanvas2D) return ['codec-main'];
+       }
+
        return paths;
-     }
+       }
 
   /**
    * Execute a specific compression path. Returns null on failure.
@@ -1141,9 +1378,11 @@ export class ImageCompression {
     switch (path) {
       case 'webcodecs-worker':
       case 'offscreen-worker':
+      case 'codec-worker':
         return this.executeWorkerPath(file, optionsWithPath, path, caps, preDecodedBitmap ?? undefined);
 
       case 'canvas-main':
+      case 'codec-main':
         return this.executeCanvasMainPath(file, options, caps, preDecodedBitmap ?? null);
 
       case 'server-fallback':
@@ -1173,7 +1412,15 @@ export class ImageCompression {
     // (caught live on compress.gkz.info demo, 2026-08-12). Cancellation is a
     // main-thread concern: checkAborted(options.signal) fires at stage
     // boundaries on the main thread; the worker itself can't be aborted mid-RPC.
-    const { onProgress, signal, ...optionsOnly } = options;
+    // v2.1.0: strip non-cloneable codec objects (functions) and the WebGPU
+    // accelerator before posting options; forward the prepared encoder
+    // descriptor separately when the registered codec runs in the WorkerPool.
+    const { onProgress, signal, codecs, accelerator: _accelerator, ...optionsOnly } = options;
+    let preparedEncoder: WorkerCodecDescriptor | undefined;
+    const encoderCodec = findEncoderCodec(codecs, options.format ?? 'image/jpeg');
+    if (encoderCodec && canRunCodecInWorker(encoderCodec) && encoderCodec.workerDescriptor) {
+      preparedEncoder = await prepareWorkerDescriptor(encoderCodec.workerDescriptor);
+    }
     // v1.3.3: forward the HEIC decoder URL (if the page set one) so the Worker
     // can decode HEIC off the main thread — its global scope can't see window.
     const heic2anyUrl = (globalThis as { __IC_HEIC2ANY_URL?: string }).__IC_HEIC2ANY_URL;
@@ -1201,10 +1448,13 @@ export class ImageCompression {
       // v2.0.0: each task runs on its own busy slot — durationMs reflects the
       // actual encode, not queue wait. Queued tasks honour options.signal.
       const outcome = await pool.execute(async (client) => {
+        const opts = preparedEncoder
+          ? {...workerOptions, __encoder: await this.hydrateCodec(client, preparedEncoder)}
+          : workerOptions;
         transferred = preDecodedBitmap !== undefined;
         const r = preDecodedBitmap
-          ? await client.proxy.compress(file, workerOptions, onProgress, preDecodedBitmap)
-          : await client.proxy.compress(file, workerOptions, onProgress);
+          ? await client.proxy.compress(file, opts, onProgress, preDecodedBitmap)
+          : await client.proxy.compress(file, opts, onProgress);
         return r;
       }, signal);
       const { blob, width, height, mimeType, targetMet, outputQuality, outputScale, colorSpace } =
@@ -1439,9 +1689,28 @@ export class ImageCompression {
     bitmap.close();
     bitmap = null;
 
-    const blob = await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob((b) => resolve(b), format, quality);
-    });
+    // v2.1.0: registered encoder codec takes priority over canvas.toBlob.
+    const registeredEncoder = findEncoderCodec(options.codecs, format);
+    let blob: Blob | null = null;
+    if (registeredEncoder) {
+      try {
+        blob = await encodeCanvasWithMainCodec(
+          canvas,
+          registeredEncoder,
+          format,
+          quality,
+          options.accelerator,
+          options.sharpen,
+        );
+      } catch (err) {
+        console.warn('[ImageCompression] custom encoder codec failed, falling back to native:', err);
+      }
+    }
+    if (!blob) {
+      blob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob((b) => resolve(b), format, quality);
+      });
+    }
     if (!blob) throw new Error('toBlob returned null');
 
     return {
@@ -1544,7 +1813,7 @@ export class ImageCompression {
     // before encoding). Calling applyTransformsIfRequested again on a
     // canvas-main result would double-apply (rotate 90° twice = rotate 180°).
     // Skip Stage 2 entirely for canvas-main results.
-    if (result.path === 'canvas-main') return result;
+    if (result.path === 'canvas-main' || result.path === 'codec-main') return result;
 
     // No-op: source has no dimensions (shouldn't happen post-cascade, but defensive)
     if (result.width === 0 || result.height === 0) return result;
@@ -1716,6 +1985,8 @@ export class ImageCompression {
 
     const format = result.mimeType || 'image/jpeg';
     const baseQuality = options.quality ?? 0.85;
+    // v2.1.0: reuse the registered encoder for every ladder step.
+    const mainEncoder = findEncoderCodec(options.codecs, format);
     // v1.6.0: preserve the result's color space through every ladder re-encode.
     const colorSpace: ColorSpace = result.colorSpace ?? resolveColorSpace(options.colorSpace);
 
@@ -1749,9 +2020,23 @@ export class ImageCompression {
         return canvas;
       },
       (canvas, mimeType, quality) =>
-        new Promise<Blob | null>((resolve) => {
-          canvas.toBlob((b) => resolve(b), mimeType, quality);
-        }),
+        mainEncoder
+          ? encodeCanvasWithMainCodec(
+              canvas,
+              mainEncoder,
+              mimeType,
+              quality,
+              options.accelerator,
+              options.sharpen,
+            ).catch(
+              () =>
+                new Promise<Blob | null>((resolve) => {
+                  canvas.toBlob((b) => resolve(b), mimeType, quality);
+                }),
+            )
+          : new Promise<Blob | null>((resolve) => {
+              canvas.toBlob((b) => resolve(b), mimeType, quality);
+            }),
     );
 
     try {
@@ -1840,7 +2125,9 @@ export class ImageCompression {
     const KNOWN_PATHS: readonly CompressionPath[] = [
       'webcodecs-worker',
       'offscreen-worker',
+      'codec-worker',
       'canvas-main',
+      'codec-main',
       'server-fallback',
     ] as const;
 

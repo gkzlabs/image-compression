@@ -38,6 +38,7 @@ export type { PictureSet, PictureSource } from './picture';
 // v1.6.0: stateless helpers (shared ImageCompression instance) + animated guard.
 export {
   compressImage,
+  compressImage as compress,
   compressImagesSettled,
   disposeSharedCompression,
 } from './stateless';
@@ -60,6 +61,29 @@ export type {
   AnimatedHandling,
   ColorSpace,
 } from './types';
+
+// v2.1.0: pluggable codec registry — types + selection helpers
+export type {
+  CodecExecution,
+  CodecWasmSource,
+  WorkerCodecDescriptor,
+  ImageCodecEncodeOptions,
+  ImageCodecDecodedRgba,
+  ImageCodecDecodeResult,
+  ImageDecoderCodec,
+  ImageEncoderCodec,
+  ImageCodec,
+  WebGpuAccelerator,
+} from './codecs/registry';
+export {
+  isDecoderCodec,
+  isEncoderCodec,
+  canRunCodecInWorker,
+  findDecoderCodec,
+  findEncoderCodec,
+  sniffImageMimeCandidates,
+  resolveDecoderCodec,
+} from './codecs/registry';
 
 // Error class
 export { CompressionError } from './types';

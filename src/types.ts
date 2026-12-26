@@ -10,10 +10,18 @@
  * 3. canvas-main       — Canvas2D on main thread
  * 4. server-fallback   — Server processes the file
  */
+import type {
+  ImageCodec,
+  WebGpuAccelerator,
+  WorkerCodecDescriptor,
+} from './codecs/registry';
+
 export type CompressionPath =
   | 'webcodecs-worker'
   | 'offscreen-worker'
+  | 'codec-worker'
   | 'canvas-main'
+  | 'codec-main'
   | 'server-fallback'
   /** File was already small and in target format — no processing done */
   | 'passthrough';
@@ -104,6 +112,10 @@ export interface CompressionOptions {
    *  decoder module → bare specifier) without touching the main thread.
    *  @internal Not intended for public use. */
   __heic2anyUrl?: string;
+  /** v2.1.0 internal: prepared custom encoder descriptor forwarded to the
+   *  WorkerPool (plain cloneable object; functions stay on the main thread).
+   *  @internal Not intended for public use. */
+  __encoder?: WorkerCodecDescriptor;
   /** Internal: original file size in bytes. Tagged by the service so
    *  `selectPaths()` can apply the `WORKER_SIZE_THRESHOLD_BYTES` gate
    *  (skip Worker for small files). @internal Not intended for public use. */
@@ -215,6 +227,8 @@ export interface CompressionOptions {
   minDimension?: number;
   /** Output format (default 'image/jpeg') */
   format?: OutputFormat;
+  /** v2.1.0: alias for `format` (used by some codec examples). */
+  outputType?: OutputFormat;
   /** v1.3.3: maximum number of files compressed in parallel by
    *  `compressAll()` / `compressAll$()` (default 2, tuned for mobile).
    *  `0` or a negative number means unlimited. Supersedes the deprecated third
@@ -299,6 +313,18 @@ export interface CompressionOptions {
    * Default: undefined (never pass-through).
    */
   passThroughUnderBytes?: number;
+  /**
+   * v2.1.0: pluggable decoder/encoder codecs (HEIC/JXL decoders, AVIF/PNG/JPEG
+   * encoders, custom WASM). Registered encoders take priority over the native
+   * browser encoder for a matching output format; decoders run before native
+   * `createImageBitmap()` for a matching MIME/magic container.
+   */
+  codecs?: readonly ImageCodec[];
+  /**
+   * v2.1.0: optional WebGPU accelerator (e.g. from
+   * `createGkzCodecs({webgpu: true})`) for preprocessing work before encoding.
+   */
+  accelerator?: WebGpuAccelerator;
 }
 
 /**
@@ -385,6 +411,10 @@ export interface ImageCompressionConfig {
   maxWorkers?: number;
   /** Idle time in ms before an unused pooled Worker is terminated (default: 10–30 s by tier). */
   workerIdleTimeoutMs?: number;
+  /** v2.1.0: default pluggable codecs for every compress call on this instance. */
+  codecs?: readonly ImageCodec[];
+  /** v2.1.0: default WebGPU accelerator for this instance (main-thread only). */
+  accelerator?: WebGpuAccelerator;
 }
 
 export interface DeviceCapabilities {
@@ -507,6 +537,18 @@ export interface ImageWorkerApi {
    * @returns true if a full decode+draw+encode roundtrip succeeds, false otherwise.
    */
   probeWorkerPath(): Promise<boolean>;
+  /**
+   * v2.1.0: run a `WorkerCodecDescriptor` (wasm-bindgen glue contract) inside
+   * this WorkerPool slot. Typed-array arguments/outputs are transferred
+   * zero-copy; the compiled `WebAssembly.Module` is shared from the main thread.
+   */
+  runCodec(
+    descriptor: WorkerCodecDescriptor,
+    args: Record<string, unknown>,
+    options?: Record<string, unknown>,
+  ): Promise<unknown>;
+  /** v2.1.0: hydrate/register a codec descriptor in this Worker slot (cached by id). */
+  registerCodec(descriptor: WorkerCodecDescriptor): Promise<boolean>;
 }
 
 // =============================================================================
