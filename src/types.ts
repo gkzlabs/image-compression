@@ -106,12 +106,6 @@ export interface CompressionOptions {
    *  Used by the worker to include the correct path in its progress events.
    *  @internal Not intended for public use. */
   __path?: CompressionPath;
-  /** Internal: the `window.__IC_HEIC2ANY_URL` value, forwarded to the Worker by
-   *  `executeWorkerPath()` because a Worker has its own global scope and cannot
-   *  read the page's. Lets the Worker decode HEIC (native ImageDecoder →
-   *  decoder module → bare specifier) without touching the main thread.
-   *  @internal Not intended for public use. */
-  __heic2anyUrl?: string;
   /** v2.1.0 internal: prepared custom encoder descriptor forwarded to the
    *  WorkerPool (plain cloneable object; functions stay on the main thread).
    *  @internal Not intended for public use. */
@@ -321,8 +315,9 @@ export interface CompressionOptions {
    */
   codecs?: readonly ImageCodec[];
   /**
-   * v2.1.0: optional WebGPU accelerator (e.g. from
-   * `createGkzCodecs({webgpu: true})`) for preprocessing work before encoding.
+   * v2.1.0: optional WebGPU accelerator (for example from the optional
+   * external codec adapter package) for preprocessing work
+   * before encoding.
    */
   accelerator?: WebGpuAccelerator;
 }
@@ -561,7 +556,7 @@ export interface ImageWorkerApi {
  * trigger a retry, or fall back to a different upload strategy).
  */
 export type CompressionErrorCode =
-  /** Browser cannot decode HEIC (no ImageDecoder, no heic2any fallback) */
+  /** Browser cannot decode HEIC (no native ImageDecoder and no registered decoder codec) */
   | 'HEIC_UNSUPPORTED'
   /** Worker initialization failed (CSP, browser policy, OOM) */
   | 'WORKER_INIT_FAILED'

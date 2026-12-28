@@ -338,51 +338,27 @@ async function compressWithCancel(files: File[]) {
 
 ## HEIC support
 
-iPhone photos (`.heic`/`.heif`) need special handling. The library tries 3 strategies in order:
-
-1. **Native `ImageDecoder('image/heic')`** — Chrome 94+ on desktop, Android, iPadOS 16+ (no Safari)
-2. **heic2any** — JS-based decoder, works in any browser (slow, ~2MB bundle)
-3. **HEIC not supported** — throws error
-
-### Auto-detection
-
-The library auto-detects HEIC files by extension or MIME type. No opt-in needed for native decode.
-
-### Enabling heic2any fallback
-
-For browsers without native ImageDecoder('image/heic') support:
-
-```bash
-npm install heic2any
-```
-
-Then expose the heic2any bundle so the lib can load it:
-
-**Vite:**
-```ts
-// main.ts (top, before bootstrap)
-import 'vite/heic2any';  // exposes /heic2any.js via Vite asset
-```
-
-**Or copy to public:**
-```bash
-cp node_modules/heic2any/dist/heic2any.min.js public/heic2any.js
-```
+HEIC decoding in the core uses the browser's native `ImageDecoder` only. Browsers that do not
+support native HEIC (for example Chrome desktop without HEIC decode) need a registered decoder
+codec:
 
 ```ts
-// main.ts
-(window as any).__IC_HEIC2ANY_URL = '/heic2any.js';
+import { ImageCompression } from '@gkzlabs/image-compression';
+import { createCompressionCodecs } from '@gkzlabs/image-codecs/image-compression';
+import { loadHeic2Any } from '@gkzlabs/image-codecs/heic-heic2any';
+
+// Install optional peers separately: `npm install @gkzlabs/image-codecs heic2any`
+const codecSet = await createCompressionCodecs({
+  heic: { engine: 'heic2any', loader: loadHeic2Any },
+});
+const svc = new ImageCompression({ codecs: codecSet.codecs });
+const result = await svc.compress(heicFile, { quality: 0.85 });
 ```
 
-**Angular (with Vite):**
-The library tries the deep import first. If it fails (Angular bundles), the escape hatch is the only way:
-
-```ts
-// src/main.ts (Angular)
-(window as any).__IC_HEIC2ANY_URL = '/heic2any.js';
-```
-
-Plus copy `node_modules/heic2any/dist/heic2any.min.js` to `public/heic2any.js`.
+The adapter is native-first: it probes `ImageDecoder.isTypeSupported('image/heic')` and skips the
+HEIC decoder when native support exists. Without a native decoder or registered codec, the cascade
+falls back to `server-fallback` (use `forcePath` if you want an explicit `HEIC_UNSUPPORTED` error).
+See the `@gkzlabs/image-codecs` README for `libheif-js` and CSP details.
 
 ## Performance tips
 

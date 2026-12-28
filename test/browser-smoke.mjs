@@ -358,67 +358,7 @@ async function main() {
       record('sharpen runs in the Worker', 'FAIL', JSON.stringify(sharp).slice(0, 220));
     }
 
-    const heicWorker = await probe('heicFixtureProbe', {
-      decoderUrl: '/test/fixtures/reference-decoder.mjs',
-      heicUrl: '/test/fixtures/sample.heic',
-      options: { forcePath: 'offscreen-worker', maxWidthOrHeight: 320 },
-      probeMainThread: true,
-    });
-    const heicQuadrantsOk = (q) =>
-      q && q.topLeft?.[0] > 180 && q.topRight?.[1] > 180 && q.bottomLeft?.[2] > 180 && q.bottomRight?.[0] > 180;
-    // Two acceptable outcomes, both measured:
-    //  (a) the Worker decoded HEIC itself → the page-side decoder never ran;
-    //  (b) the Worker could not use the decoder module (engine/module-format
-    //      limitation) → the documented v1.3.3 fallback decodes on the main
-    //      thread once and the Worker compresses the decoded image, so the final
-    //      path and pixels are still the worker path's.
-    const heicWorkerDecodedInWorker = heicWorker.decoderSawOnPage === null;
-    if (heicWorker.hung) {
-      record('real .heic decoded in the Worker', 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);
-    } else if (
-      heicWorker.ok &&
-      heicWorker.path === 'offscreen-worker' &&
-      heicWorker.width === 320 &&
-      heicWorker.height === 240 &&
-      heicQuadrantsOk(heicWorker.quadrants)
-    ) {
-      record(
-        heicWorkerDecodedInWorker
-          ? 'real .heic decoded in the Worker (page decoder never ran)'
-          : 'real .heic on the worker path (main-thread fallback decoded)',
-        'PASS',
-        `path=${heicWorker.path} ${heicWorker.width}x${heicWorker.height} · worker-decoded=${heicWorkerDecodedInWorker ? 'yes' : 'no (fallback used)'} · max rAF gap ${heicWorker.probe?.maxGapMs.toFixed(1)}ms`,
-      );
-    } else {
-      record(
-        'real .heic decoded in the Worker',
-        'FAIL',
-        `pageDecoderRan=${heicWorker.decoderSawOnPage ? 'yes' : 'no'} quadrants=${JSON.stringify(heicWorker.quadrants)} stages=${(heicWorker.stages ?? []).join(',')} ${JSON.stringify({ ok: heicWorker.ok, path: heicWorker.path, w: heicWorker.width, h: heicWorker.height, code: heicWorker.code, msg: heicWorker.message }).slice(0, 220)}`,
-      );
-    }
-
-    const heicMain = await probe('heicFixtureProbe', {
-      decoderUrl: '/test/fixtures/reference-decoder.mjs',
-      heicUrl: '/test/fixtures/sample.heic',
-      options: { forcePath: 'canvas-main', maxWidthOrHeight: 320 },
-    });
-    if (heicMain.hung) {
-      record('real .heic on the main-thread path', 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);
-    } else if (
-      heicMain.ok &&
-      heicMain.path === 'canvas-main' &&
-      heicQuadrantsOk(heicMain.quadrants) &&
-      heicMain.decoderSawOnPage?.size === heicMain.fixtureBytes
-    ) {
-      record(
-        'real .heic on the main-thread path (decoder got the exact file)',
-        'PASS',
-        `path=${heicMain.path} ${heicMain.width}x${heicMain.height} · decoder saw ${heicMain.decoderSawOnPage.size}B (fixture ${heicMain.fixtureBytes}B)`,
-      );
-    } else {
-      record('real .heic on the main-thread path', 'FAIL', JSON.stringify(heicMain).slice(0, 300));
-    }
-    // ── HEIC with NO decoder at all (the "consumer never installed heic2any" case) ──
+    // ── HEIC with no native decoder and no registered decoder codec ──
     const noDecoder = await probe('heicNoDecoderProbe', {
       heicUrl: '/test/fixtures/sample.heic',
       options: { maxWidthOrHeight: 320 },
@@ -561,26 +501,6 @@ async function main() {
       record('v2.1.0 worker codec descriptors (encoder + decoder)', 'FAIL', JSON.stringify(codecs).slice(0, 260));
     }
 
-    // v2.1.0 — real @gkzlabs/image-codecs adapter in the WorkerPool
-    const gkzCodec = await page.evaluate(
-      ({ fixtureBase64, timeoutMs }) =>
-        Promise.race([
-          window.__icSmoke.gkzAdapterWorkerProbe({ fixtureBase64 }),
-          new Promise((resolve) => setTimeout(() => resolve({ hung: true }), timeoutMs)),
-        ]),
-      { fixtureBase64, timeoutMs: CASE_TIMEOUT_MS },
-    );
-    if (gkzCodec.hung) {
-      record('v2.1.0 gkzlabs adapter in WorkerPool (PNG + JPEG)', 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);
-    } else if (gkzCodec.ok) {
-      record(
-        'v2.1.0 gkzlabs adapter in WorkerPool (PNG + JPEG)',
-        'PASS',
-        `png=${gkzCodec.png.path} ${(gkzCodec.png.bytes / 1024).toFixed(1)}KB · jpeg=${gkzCodec.jpeg.path} ${(gkzCodec.jpeg.bytes / 1024).toFixed(1)}KB`,
-      );
-    } else {
-      record('v2.1.0 gkzlabs adapter in WorkerPool (PNG + JPEG)', 'FAIL', JSON.stringify(gkzCodec).slice(0, 300));
-    }
   } finally {
     await browser.close();
     server.close();

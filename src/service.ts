@@ -198,10 +198,9 @@ import { resolveWorker, workerFallbackUrl } from './worker-resolution';
 export { resolveWorker, workerFallbackUrl };
 
 // ============================================================================
-// HEIC pre-decode extracted to ./heic (re-exported here for backwards compat)
+// HEIC pre-decode extracted to ./heic
 // ============================================================================
 import { tryDecodeHEICInternal } from './heic';
-export { tryDecodeHEICLazy } from './heic';
 
 /**
  * v1.6.1: module-level capability caches. Every `new ImageCompression()` used to
@@ -800,22 +799,15 @@ export class ImageCompression {
      * v1.6.3: a HEIC decoded on the main thread natively is kept as an
      * ImageBitmap (no intermediate JPEG 0.95 encode). It is handed to whichever
      * path runs next: the Worker via a zero-copy transfer through rpc.ts, or
-     * `executeCanvasMainPath` directly. `heicDecodedViaBlob` is the heic2any
-     * WASM fallback, which already yields a JPEG Blob (`file` is replaced).
+     * `executeCanvasMainPath` directly.
      */
     let preDecodedBitmap: ImageBitmap | null = null;
-    let heicDecodedViaBlob = false;
     let decodedByCodec = false;
     const decodeHeicOnMain = async (): Promise<boolean> => {
       const decoded = await tryDecodeHEICInternal(file, { colorSpace: actualColorSpace });
       if (!decoded) return false;
-      if (decoded.kind === 'bitmap') {
-        preDecodedBitmap?.close();
-        preDecodedBitmap = decoded.bitmap;
-      } else {
-        file = decoded.blob;
-        heicDecodedViaBlob = true;
-      }
+      preDecodedBitmap?.close();
+      preDecodedBitmap = decoded;
       return true;
     };
 
@@ -946,17 +938,13 @@ export class ImageCompression {
       }
     }
 
-    // HEIC pre-decode: try native ImageDecoder, fall back to heic2any (lazy import)
-    // On success, the decoded JPEG replaces the HEIC file for the cascade.
+    // HEIC pre-decode: native ImageDecoder only. Registered decoder codecs ran
+    // above; browsers without native HEIC support must use a decoder codec or
+    // the server fallback.
     //
-    // v1.3.3: when the cascade will run in a Worker, the Worker owns HEIC
-    // decoding — the WASM decoder is the slowest part of the pipeline and used
-    // to block the UI thread here. The raw .heic is handed to the Worker, which
-    // runs native ImageDecoder → decoder module (`__IC_HEIC2ANY_URL`, forwarded
-    // as `__heic2anyUrl`) → bare specifier. If it cannot decode, the cascade
-    // catch below falls back to this main-thread path before the next attempt.
-    //
-    // Devices without a Worker still pre-decode here (unchanged).
+    // When the cascade will run in a Worker, the Worker owns native HEIC
+    // decoding — the raw .heic is handed to the Worker. Devices without a
+    // Worker still pre-decode here.
     if (!decodedByCodec && this.isHEICFile(file)) {
       const workerOwnsHEIC = ImageCompression.heicDecodedByWorker(caps, {
         ...options,
@@ -969,7 +957,7 @@ export class ImageCompression {
           message: 'HEIC will be decoded in the Worker (off the main thread)',
         });
       } else {
-        emit({ stage: 'decoding', percent: 10, message: 'Decoding HEIC (may load WASM decoder)...' });
+        emit({ stage: 'decoding', percent: 10, message: 'Decoding HEIC (native ImageDecoder)...' });
         const decoded = await decodeHeicOnMain();
         this.checkAborted(options.signal);
         if (decoded) {
@@ -978,7 +966,7 @@ export class ImageCompression {
           // Caller asked for a specific path; respect that and fail loudly
           throw new CompressionError(
             'HEIC_UNSUPPORTED',
-            'HEIC decode failed (no native ImageDecoder, heic2any failed)',
+            'HEIC decode failed (no native ImageDecoder and no registered HEIC decoder codec)',
             { tried: [options.forcePath] },
           );
         } else {
@@ -1100,7 +1088,7 @@ export class ImageCompression {
               // Fall through — native/HEIC decode below may still recover.
             }
           }
-          if (!preDecodedBitmap && this.isHEICFile(file) && !heicDecodedViaBlob) {
+          if (!preDecodedBitmap && this.isHEICFile(file)) {
             const decoded = await decodeHeicOnMain();
             if (decoded) {
               emit({
@@ -1436,9 +1424,6 @@ export class ImageCompression {
     if (encoderCodec && canRunCodecInWorker(encoderCodec) && encoderCodec.workerDescriptor) {
       preparedEncoder = await prepareWorkerDescriptor(encoderCodec.workerDescriptor);
     }
-    // v1.3.3: forward the HEIC decoder URL (if the page set one) so the Worker
-    // can decode HEIC off the main thread — its global scope can't see window.
-    const heic2anyUrl = (globalThis as { __IC_HEIC2ANY_URL?: string }).__IC_HEIC2ANY_URL;
     // Always tag the actual path onto the worker options. executePath()
     // normally injects __path, but tagging here makes it robust to direct
     // calls and guarantees the worker reports the right path (offscreen-worker
@@ -1446,10 +1431,6 @@ export class ImageCompression {
     const workerOptions: CompressionOptions = {
       ...optionsOnly,
       __path: path,
-      // v1.3.3: a Worker cannot read the page's window.__IC_HEIC2ANY_URL (its own
-      // global scope), so forward it explicitly — the Worker needs it to decode
-      // HEIC when the browser has no native ImageDecoder.
-      ...(heic2anyUrl ? { __heic2anyUrl: heic2anyUrl } : {}),
     };
     // Stage 2: acquire a pooled Worker (lazy-spawn up to the tier cap).
     const pool = this.getPool(caps);

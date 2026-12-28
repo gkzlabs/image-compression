@@ -99,7 +99,7 @@ export async function toPictureSet(
     for (const format of MODERN_FORMATS) {
       if (format === fallbackFormat) continue;
       // v2.1.0: a registered encoder makes this format available even when the
-      // browser has no native encoder (e.g. AVIF via @gkzlabs/image-codecs).
+      // browser has no native encoder (e.g. AVIF via a pluggable codec package).
       const hasRegisteredEncoder = findEncoderCodec(options.codecs, format) !== undefined;
       if (!hasRegisteredEncoder && !(await canEncodeFormat(format))) continue;
       try {

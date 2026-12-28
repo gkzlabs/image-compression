@@ -270,7 +270,8 @@ export function applyExifOrientation(
  *
  * This is the only viable encoding path for JPEG/WebP/PNG/AVIF (browser-dependent):
  * - WebCodecs VideoEncoder is for *video* codecs (VP8/VP9/AV1), not still images.
- * - For HEIC encode, browsers don't support it natively — would need WASM (heic2any).
+ * - For HEIC input, browsers without a native `ImageDecoder` need an
+ *   `ImageDecoderCodec` registered through `CompressionOptions.codecs`.
  * - Canvas convertToBlob uses the browser's built-in encoder (libjpeg/libwebp/HW),
  *   which is hardware-accelerated and the most efficient option for stills.
  *
@@ -384,29 +385,8 @@ export async function resolveEncodeFormat(
 }
 
 /**
- * Try to decode HEIC via ImageDecoder.
- * Returns null if browser doesn't support it.
- *
- * iOS Safari has native ImageDecoder support for HEIC. Other browsers
- * (Chrome/Edge/Firefox) return null — caller should fall back to
- * server-side decoding or use a WASM-based decoder (heic2any).
- */
-/**
  * Try to decode a HEIC file using the native ImageDecoder (WebCodecs API).
- *
- * **Defense-in-depth** — the service also has `tryDecodeHEICLazy()` which
- * runs FIRST in the cascade and tries heic2any (WASM) as a fallback. This
- * worker-side decoder runs only when:
- *   1. The file is HEIC
- *   2. The service's main-thread decode failed (returned null)
- *   3. The user did NOT set `forcePath` (so the cascade proceeds)
- *   4. A worker path is being attempted
- *
- * In modern Chrome (149+), both paths succeed. In Safari, the main-thread
- * path succeeds. In older browsers, the cascade falls through to server-fallback.
- *
- * If you reach here, the main-thread decode already failed — this is the last
- * chance to decode HEIC client-side before the cascade gives up.
+ * Returns null when the browser has no native HEIC decoder.
  */
 export async function tryDecodeHEIC(
   file: File | Blob,
@@ -428,101 +408,15 @@ export async function tryDecodeHEIC(
 }
 
 /**
- * v1.3.3: Decode a HEIC/HEIF file to a bitmap INSIDE the Worker.
- *
- * Chain (first success wins):
- *   1. native `ImageDecoder` (Chrome 94+ on macOS 11+/Win 11/Android 12+)
- *   2. a decoder module at `decoderUrl` — the `window.__IC_HEIC2ANY_URL` hatch,
- *      forwarded by the service as `options.__heic2anyUrl` because a Worker
- *      cannot read the page's globals
- *   3. the bare `heic2any` specifier (bundler-resolved, optional peer)
- *
- * Both module paths use plain runtime dynamic `import()` — no `eval`, no
- * `new Function`, so no CSP `'unsafe-eval'` requirement (see SECURITY.md).
- *
- * Moving this into the Worker keeps the WASM decoder (the slowest stage) off
- * the UI thread; the main thread only pre-decodes when no Worker path is
- * available (see `ImageCompression.heicDecodedByWorker`).
- *
- * @returns the decoded bitmap, or null when nothing could decode it
+ * Native HEIC decode for the WorkerPool path. Registered decoder codecs run on
+ * the main thread and pass an `ImageBitmap` into the Worker; this helper only
+ * covers the browser's built-in `ImageDecoder`.
  */
 export async function decodeHeicBitmap(
   file: File | Blob,
-  decoderUrl?: string,
   colorSpace: ColorSpace = 'srgb',
 ): Promise<ImageBitmap | null> {
-  const native = await tryDecodeHEIC(file, colorSpace);
-  if (native) return native;
-
-  // 1. A decoder the page already installed as a global (UMD/IIFE <script> tag).
-  //    Checked before any import so we never spend a failed import attempt on it.
-  const preinstalled = (globalThis as { heic2any?: unknown }).heic2any;
-  if (typeof preinstalled === 'function') {
-    const viaGlobal = await runHeic2any(preinstalled as Heic2anyLike, file, colorSpace);
-    if (viaGlobal) return viaGlobal;
-  }
-
-  // 2. The forwarded hatch URL (a decoder module loaded at runtime).
-  const url = decoderUrl ?? (globalThis as { __IC_HEIC2ANY_URL?: string }).__IC_HEIC2ANY_URL;
-  if (url) {
-    const viaHatch = await loadAndRun(() => import(/* @vite-ignore */ url), file, colorSpace);
-    if (viaHatch) return viaHatch;
-  }
-
-  // 3. Bare specifier (bundler-resolved optional peer).
-  //
-  // The specifier is passed through a variable on purpose: an unresolved LITERAL
-  // `import('heic2any')` is tolerated by Vite/Rollup in the main bundle (it is a
-  // declared optional peer) but NOT when the same file is bundled as a WORKER
-  // entry — `vite build` fails with `Rollup failed to resolve import "heic2any"`
-  // while bundling dist/worker.js (verified against the five examples). With a
-  // variable specifier no bundler tries to resolve it; in a browser this path
-  // simply yields nothing and the hatch/native paths remain (see
-  // docs/BROWSER_COMPAT.md).
-  const bareSpecifier = 'heic2any';
-  return await loadAndRun(() => import(/* @vite-ignore */ bareSpecifier), file, colorSpace);
-}
-
-type Heic2anyLike = (opts: { blob: Blob; toType: string }) => Promise<Blob | Blob[]>;
-
-/** Run a heic2any-shaped decoder and turn its blob into a bitmap. */
-async function runHeic2any(
-  decoder: Heic2anyLike,
-  file: File | Blob,
-  colorSpace: ColorSpace = 'srgb',
-): Promise<ImageBitmap | null> {
-  try {
-    const result = await decoder({ blob: file, toType: 'image/jpeg' });
-    const blob = Array.isArray(result) ? result[0] : result;
-    if (!(blob instanceof Blob) || blob.size === 0) return null;
-    return await decodeImageBitmap(blob, colorSpace);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Import a decoder module and run it. Accepts the three shapes the library
- * supports: `mod.default`, the module object itself, or a global that the
- * module installed as a side effect.
- */
-async function loadAndRun(
-  load: () => Promise<unknown>,
-  file: File | Blob,
-  colorSpace: ColorSpace = 'srgb',
-): Promise<ImageBitmap | null> {
-  try {
-    const mod = (await load()) as { default?: unknown };
-    const candidate = mod?.default ?? mod;
-    if (typeof candidate !== 'function') {
-      const sideEffect = (globalThis as { heic2any?: unknown }).heic2any;
-      if (typeof sideEffect !== 'function') return null;
-      return await runHeic2any(sideEffect as Heic2anyLike, file, colorSpace);
-    }
-    return await runHeic2any(candidate as Heic2anyLike, file, colorSpace);
-  } catch {
-    return null;
-  }
+  return tryDecodeHEIC(file, colorSpace);
 }
 
 /**

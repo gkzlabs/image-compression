@@ -2,10 +2,9 @@
 # Build every framework example the way the "Deploy Examples" workflow does.
 #
 # Why this exists: examples consume the library through `file:../..` and resolve
-# the library's bare `import('heic2any')` with Vite/Rollup. A green build here is
-# the cheapest proof that the published manifest still works for bundler users —
-# removing the optional `heic2any` peer declaration, for instance, makes all five
-# fail with `Rollup failed to resolve import "heic2any"`.
+# its package exports with each framework bundler. A green build here verifies
+# that the published manifest still works for bundler users (Angular CLI,
+# React/Vite, Vue, Svelte, vanilla).
 #
 # Usage: bash test/verify-examples.sh   (from the repo root)
 set -u

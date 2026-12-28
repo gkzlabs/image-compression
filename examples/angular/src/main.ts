@@ -15,12 +15,9 @@
  *
  * ## HEIC support
  *
- * For browsers without native ImageDecoder('image/heic') support, the lib's
- * `tryDecodeHEICLazy()` falls back to importing `heic2any`. In Vite, this
- * deep import may fail because heic2any isn't a normal ES module. To enable
- * HEIC in production, install `heic2any` and copy its UMD bundle to a path
- * the lib can load (e.g., `public/heic2any.js` + set `__IC_HEIC2ANY_URL`).
- * For this minimal demo, HEIC is opt-in.
+ * Native HEIC decoding uses the browser ImageDecoder. For browsers without it,
+ * register an ImageDecoderCodec (for example from the optional
+ * @gkzlabs/image-codecs/image-compression adapter).
  */
 import '../../_shared/example.css';
 import { bootstrapApplication } from '@angular/platform-browser';
