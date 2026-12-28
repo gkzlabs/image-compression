@@ -71,18 +71,10 @@ for (const path of walk(outdir)) {
   }
 }
 writeFileSync(join(outdir, 'index.d.cts'), "export * from './index.js';\n");
-writeFileSync(join(outdir, 'codecs', 'gkzlabs.d.cts'), "export * from './gkzlabs.js';\n");
-console.log(`[build] ✓ Declarations normalised (${rewrittenDecls} files) + index.d.cts + codecs/gkzlabs.d.cts`);
+console.log(`[build] ✓ Declarations normalised (${rewrittenDecls} files) + index.d.cts`);
 
 // Step 2: Bundle worker.ts into a standalone ESM file (dist/worker.js) —
 // the single worker artifact shipped to consumers.
-//
-// v1.3.3: `heic2any` is EXTERNAL here on purpose. The Worker now decodes HEIC
-// itself and its last-resort path is a bare `import('heic2any')`; the package is
-// an optional peer, so it must stay a runtime import rather than a hard build
-// dependency (consumers without it must still build — Vite/Rollup tolerate the
-// unresolved specifier precisely BECAUSE it is declared as an optional peer; see
-// docs/BROWSER_COMPAT.md).
 console.log('[build] Bundling worker...');
 const workerResult = await build({
   entryPoints: ['./src/worker.ts'],
@@ -91,7 +83,6 @@ const workerResult = await build({
   write: false,
   target: ['es2022'],
   platform: 'browser',
-  external: ['heic2any'],
   sourcemap: false,
   // v2.1.0: keep worker under the strict 6 KB gzip budget — identifiers are
   // minified; CompressionError sets `.name` explicitly, so stack names stay clear.
@@ -120,11 +111,6 @@ await build({
   define: {
     __BUILD_VERSION__: JSON.stringify(version),
   },
-  // src/heic.ts keeps the bare `import('heic2any')` literal so bundlers can
-  // resolve the optional peer into their own lazy chunk (v1.3.3 — see
-  // docs/BROWSER_COMPAT.md; removing the peer declaration breaks Vite builds).
-  // esbuild must not try to resolve it here: the package is optional.
-  external: ['heic2any'],
   sourcemap: true,
   minify: true,
   keepNames: true,
@@ -155,9 +141,6 @@ await build({
   define: {
     __BUILD_VERSION__: JSON.stringify(version),
   },
-  // Same reason as the ESM build: heic2any is an optional peer, resolved by the
-  // consumer's bundler (or absent), never by our build.
-  external: ['heic2any'],
   sourcemap: true,
   minify: true,
   keepNames: true,
@@ -167,37 +150,6 @@ let cjsSrc = readFileSync(cjsFile, 'utf8');
 // CJS keeps relative requires as-is (no extension rewrite needed by Node).
 writeFileSync(cjsFile, cjsSrc);
 console.log(`[build] ✓ CJS bundle: ${cjsFile}`);
-
-// Step 4c: first-party adapter subpath (`@gkzlabs/image-compression/codecs/gkzlabs`).
-// The optional peer `@gkzlabs/image-codecs` stays external so its per-format
-// WASM modules are only loaded by consumers that opt into this subpath.
-console.log('[build] Bundling codecs/gkzlabs subpath...');
-const gkzExternals = ['@gkzlabs/image-codecs', '@gkzlabs/image-codecs/*'];
-await build({
-  entryPoints: ['./src/codecs/gkzlabs.ts'],
-  bundle: true,
-  format: 'esm',
-  outfile: `${outdir}/codecs/gkzlabs.js`,
-  target: ['es2022'],
-  platform: 'browser',
-  external: gkzExternals,
-  sourcemap: true,
-  minify: true,
-  keepNames: true,
-});
-await build({
-  entryPoints: ['./src/codecs/gkzlabs.ts'],
-  bundle: true,
-  format: 'cjs',
-  outfile: `${outdir}/codecs/gkzlabs.cjs`,
-  target: ['es2022'],
-  platform: 'browser',
-  external: gkzExternals,
-  sourcemap: true,
-  minify: true,
-  keepNames: true,
-});
-console.log('[build] ✓ subpath: dist/codecs/gkzlabs.js + gkzlabs.cjs');
 
 // Step 5: remove test-only artifacts from dist (src/__stubs__ is used by
 // vitest via alias, never shipped to consumers)

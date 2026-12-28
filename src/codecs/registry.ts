@@ -4,7 +4,7 @@
  * Core stays zero-dependency: codec implementations are supplied by callers
  * through `CompressionOptions.codecs`. A codec can run on the main thread
  * (plain `decode`/`encode` functions) or inside the existing WorkerPool using
- * a `WorkerCodecDescriptor` (the `@gkzlabs/image-codecs` contract).
+ * a `WorkerCodecDescriptor` (the pluggable codec package contract).
  */
 
 export type CodecExecution = 'worker' | 'main';
@@ -43,7 +43,7 @@ export interface WorkerCodecDescriptor<TOptions = Record<string, unknown>> {
   /** JSON-serializable default codec options. */
   readonly defaultOptions?: TOptions;
 
-  // ---- Backward-compatible metadata for @gkzlabs/image-codecs descriptors ----
+  // ---- Backward-compatible metadata for descriptor-based codec packages ----
   readonly format?: string;
   readonly mimeType?: string | null;
   readonly entry?: string;
@@ -103,7 +103,7 @@ export type ImageCodec = ImageDecoderCodec | ImageEncoderCodec;
 
 /**
  * Structural WebGPU accelerator contract (compatible with
- * `@gkzlabs/image-codecs/webgpu`'s `WebGpuAccelerator`). Kept structural so the
+ * a codec package's `WebGpuAccelerator`). Kept structural so the
  * core never imports the optional peer at runtime.
  */
 export interface WebGpuAccelerator {

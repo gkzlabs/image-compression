@@ -71,17 +71,9 @@ examples/angular/
 
 ## HEIC support (optional)
 
-The library's `tryDecodeHEICLazy()` decodes HEIC files in browsers without
-native ImageDecoder support. For production, install `heic2any` and set
-`__IC_HEIC2ANY_URL` to a path the lib can load.
-
-This demo doesn't include HEIC setup (opt-in). To enable:
-
-```bash
-npm install heic2any
-# Then copy heic2any.min.js to public/ and add to main.ts:
-# (window as any).__IC_HEIC2ANY_URL = '/heic2any.js';
-```
+Native HEIC decoding uses the browser's `ImageDecoder`. For browsers without native HEIC support,
+register an `ImageDecoderCodec` from `@gkzlabs/image-codecs/image-compression` (with the optional
+`heic2any` or `libheif-js` peer). This minimal demo does not include HEIC setup.
 
 ## Build & preview
 

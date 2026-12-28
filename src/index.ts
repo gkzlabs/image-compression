@@ -25,7 +25,7 @@
 
 // Main service class (Promise-based)
 export { ImageCompression } from './service';
-export { tryDecodeHEICLazy, resolveWorker } from './service';
+export { resolveWorker } from './service';
 
 // Streaming functions (AsyncIterable-based)
 export { compress$, compressAll$ } from './stream';

@@ -10,31 +10,21 @@
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
 <li><a href="" aria-current="page">CompressionPath</a></li></ul>
 <h1>Type Alias CompressionPath</h1></div>
-<div class="tsd-signature"><span class="tsd-kind-type-alias">CompressionPath</span><span class="tsd-signature-symbol">:</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;webcodecs-worker&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;offscreen-worker&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;canvas-main&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;server-fallback&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;passthrough&quot;</span></div>
-<div class="tsd-comment tsd-typography"><p>Framework-agnostic image compression — core types and utilities.
-No framework dependencies (Angular, React, Vue, etc.).
-Uses only web APIs: WebCodecs, OffscreenCanvas, Web Workers, and the
-in-repo zero-dependency RPC layer (src/rpc.ts, replaced Comlink in v0.11.0).</p>
-<p>4 compression paths (cascade from best to fallback):</p>
-<ol>
-<li>webcodecs-worker  — WebCodecs + OffscreenCanvas</li>
-<li>offscreen-worker  — OffscreenCanvas + Canvas2D</li>
-<li>canvas-main       — Canvas2D on main thread</li>
-<li>server-fallback   — Server processes the file</li>
-</ol>
-</div>
+<div class="tsd-signature"><span class="tsd-kind-type-alias">CompressionPath</span><span class="tsd-signature-symbol">:</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;webcodecs-worker&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;offscreen-worker&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;codec-worker&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;canvas-main&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;codec-main&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;server-fallback&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;passthrough&quot;</span></div>
 <div class="tsd-type-declaration">
 <h4>Type Declaration</h4>
 <ul>
 <li><span class="tsd-signature-type">&quot;webcodecs-worker&quot;</span></li>
 <li><span class="tsd-signature-type">&quot;offscreen-worker&quot;</span></li>
+<li><span class="tsd-signature-type">&quot;codec-worker&quot;</span></li>
 <li><span class="tsd-signature-type">&quot;canvas-main&quot;</span></li>
+<li><span class="tsd-signature-type">&quot;codec-main&quot;</span></li>
 <li><span class="tsd-signature-type">&quot;server-fallback&quot;</span></li>
 <li><span class="tsd-signature-type">&quot;passthrough&quot;</span>
 <div class="tsd-comment tsd-typography"><p>File was already small and in target format — no processing done</p>
 </div></li></ul></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/gkzlabs/image-compression/blob/main/src/types.ts#L13">src/types.ts:13</a></li></ul></aside></div>
+<li>Defined in <a href="https://github.com/gkzlabs/image-compression/blob/main/src/types.ts#L19">src/types.ts:19</a></li></ul></aside></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

@@ -170,21 +170,7 @@ async function runEngine(playwright, engine, origin, fixtureBase64) {
       record(engine, 'offscreen-worker path works', 'SKIP', `${forced.code ?? forced.path}: ${String(forced.message ?? '').slice(0, 80)}`);
     }
 
-    // 4. HEIC via the runtime-import hatch (no eval) — main-thread path.
-    const heic = await probe('heicFixtureProbe', {
-      decoderUrl: '/test/fixtures/reference-decoder.mjs',
-      heicUrl: '/test/fixtures/sample.heic',
-      options: { forcePath: 'canvas-main', maxWidthOrHeight: 320 },
-    });
-    if (heic.hung) {
-      record(engine, 'real .heic decodes through the hatch', 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);
-    } else if (heic.ok && heic.width === 320 && heic.height === 240) {
-      record(engine, 'real .heic decodes through the hatch', 'PASS', `${heic.width}x${heic.height} via ${heic.path}`);
-    } else {
-      record(engine, 'real .heic decodes through the hatch', 'SKIP', `${heic.code ?? ''}: ${String(heic.message ?? '').slice(0, 90)}`);
-    }
-
-    // 5. C4 <picture> set: sources must only be formats this engine encodes.
+    // 4. C4 <picture> set: sources must only be formats this engine encodes.
     const picture = await probe('pictureSetProbe', { fixtureBase64, name: 'matrix.jpg', options: { maxWidthOrHeight: 640 } });
     if (picture.hung) {
       record(engine, '<picture> set builds and revokes', 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);
@@ -201,7 +187,7 @@ async function runEngine(playwright, engine, origin, fixtureBase64) {
       record(engine, '<picture> set builds and revokes', 'FAIL', String(picture.message).slice(0, 140));
     }
 
-    // 6. v1.6.2 — target-size ladder surface reuse (maxSizeMB + sharpen + backgroundColor)
+    // 5. v1.6.2 — target-size ladder surface reuse (maxSizeMB + sharpen + backgroundColor)
     const surface = await probe('surfaceReuseProbe', {});
     if (surface.hung) {
       record(engine, 'ladder surface reuse (maxSizeMB + sharpen + bg)', 'FAIL', `hung > ${CASE_TIMEOUT_MS}ms`);

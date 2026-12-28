@@ -81,51 +81,6 @@ export function installSmokeApi() {
     },
 
     /**
-     * Compress a fake HEIC file so the `__IC_HEIC2ANY_URL` hatch is exercised:
-     * the library must load the decoder module at RUNTIME (no eval) and use its
-     * default export. test/fake-heic-decoder.mjs sets window.__fakeHeicDecoderLoaded.
-     */
-    async compressHeic({ decoderUrl, options = {} }) {
-      window.__fakeHeicDecoderLoaded = false;
-      window.__IC_HEIC2ANY_URL = new URL(decoderUrl, document.baseURI).href;
-      const svc = new ImageCompression();
-      // Bytes that start like a HEIC container; the fake decoder ignores content.
-      const file = new File(
-        [new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 104, 101, 105, 99])],
-        'photo.heic',
-        { type: 'image/heic' },
-      );
-      const stages = [];
-      try {
-        const result = await svc.compress(file, {
-          ...options,
-          onProgress: (p) => stages.push(p.stage),
-        });
-        return {
-          ok: true,
-          path: result.path,
-          width: result.width,
-          height: result.height,
-          compressedSize: result.compressedSize,
-          mimeType: result.mimeType,
-          decoderLoaded: window.__fakeHeicDecoderLoaded === true,
-          stages,
-        };
-      } catch (err) {
-        return {
-          ok: false,
-          code: err && err.code ? err.code : 'UNKNOWN',
-          message: err instanceof Error ? err.message : String(err),
-          decoderLoaded: window.__fakeHeicDecoderLoaded === true,
-          stages,
-        };
-      } finally {
-        svc.dispose();
-        delete window.__IC_HEIC2ANY_URL;
-      }
-    },
-
-    /**
      * Compress the same file N times through ONE ImageCompression instance.
      * Returns the per-run results plus the Workers constructed during the loop,
      * which is the real "reuse, no leak" evidence: N runs must spawn exactly 1.
@@ -370,16 +325,12 @@ export function installSmokeApi() {
 
     /**
      * HEIC with NO decoder available anywhere: no native ImageDecoder (headless
-     * Chrome has none), no `__IC_HEIC2ANY_URL`, no `window.heic2any` global, and
-     * no installed package. Measures how long the attempt takes and what the
-     * caller actually receives. Exists to answer "if a consumer never installs
-     * heic2any, does compress() hang?" with a number instead of a claim.
+     * Chrome has none) and no registered decoder codec. Measures how long the
+     * attempt takes and what the caller actually receives (server fallback).
      */
     async heicNoDecoderProbe({ heicUrl, options = {} }) {
       const bytes = new Uint8Array(await (await fetch(new URL(heicUrl, document.baseURI))).arrayBuffer());
-      delete window.__IC_HEIC2ANY_URL;
-      delete window.heic2any;
-      const svc = new ImageCompression();
+            const svc = new ImageCompression();
       const stages = [];
       const started = performance.now();
       try {
@@ -409,7 +360,6 @@ export function installSmokeApi() {
         };
       } finally {
         svc.dispose();
-        delete window.__IC_HEIC2ANY_URL;
       }
     },
 
@@ -718,164 +668,6 @@ export function installSmokeApi() {
         bandLumaSharpened: bandLuma(b),
         probe: sharpened.probe ? { frames: sharpened.probe.frames, maxGapMs: sharpened.probe.maxGapMs } : null,
       };
-    },
-
-    /**
-     * v1.3.3: HEIC fixture end-to-end with the real file, reporting whether the
-     * PAGE-side decoder ran. `test/fixtures/reference-decoder.mjs` records itself
-     * on `globalThis.__IC_REFERENCE_DECODER`, so a page-side decode is visible
-     * here while a Worker-side decode is not — which is exactly the evidence
-     * needed to prove the decode moved off the main thread.
-     */
-    async heicFixtureProbe({ decoderUrl, heicUrl, options = {}, probeMainThread = false, referenceUrl = null }) {
-      const bytes = new Uint8Array(await (await fetch(new URL(heicUrl, document.baseURI))).arrayBuffer());
-      let fnv = 0x811c9dc5;
-      for (let i = 0; i < bytes.length; i++) {
-        fnv ^= bytes[i];
-        fnv = Math.imul(fnv, 0x01000193) >>> 0;
-      }
-
-      delete window.__IC_REFERENCE_DECODER;
-      window.__IC_HEIC2ANY_URL = new URL(decoderUrl, document.baseURI).href;
-
-      const svc = new ImageCompression();
-      let probe = null;
-      if (probeMainThread) {
-        probe = { frames: 0, maxGapMs: 0, last: performance.now(), running: true };
-        const tick = () => {
-          const now = performance.now();
-          probe.maxGapMs = Math.max(probe.maxGapMs, now - probe.last);
-          probe.last = now;
-          probe.frames++;
-          if (probe.running) requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }
-
-      const stages = [];
-      try {
-        const result = await svc.compress(
-          new File([bytes], 'sample.heic', { type: 'image/heic' }),
-          { format: 'image/jpeg', quality: 0.9, ...options, onProgress: (p) => stages.push(`${p.stage}${p.path ? `:${p.path}` : ''}`) },
-        );
-        if (probe) probe.running = false;
-
-        const bitmap = await createImageBitmap(result.file);
-        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(bitmap, 0, 0);
-        bitmap.close();
-        const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3);
-
-        // Optional: mean per-channel difference against a ground-truth image
-        // (ImageIO's own decode of the same .heic) — proves the decoder's
-        // output is not merely "some image" but the right one.
-        let meanDeltaVsReference = null;
-        if (referenceUrl) {
-          const refBlob = await (await fetch(new URL(referenceUrl, document.baseURI))).blob();
-          const refBitmap = await createImageBitmap(refBlob);
-          const refCanvas = new OffscreenCanvas(refBitmap.width, refBitmap.height);
-          const refCtx = refCanvas.getContext('2d');
-          refCtx.drawImage(refBitmap, 0, 0);
-          refBitmap.close();
-          if (refCanvas.width === canvas.width && refCanvas.height === canvas.height) {
-            const a = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-            const b = refCtx.getImageData(0, 0, refCanvas.width, refCanvas.height).data;
-            let sum = 0;
-            for (let i = 0; i < a.length; i += 4) {
-              sum += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
-            }
-            meanDeltaVsReference = sum / (a.length / 4) / 3;
-          } else {
-            meanDeltaVsReference = `size mismatch: ${canvas.width}x${canvas.height} vs ${refCanvas.width}x${refCanvas.height}`;
-          }
-        }
-
-        return {
-          ok: true,
-          path: result.path,
-          width: result.width,
-          height: result.height,
-          compressedSize: result.compressedSize,
-          originalSize: result.originalSize,
-          stages,
-          fixtureBytes: bytes.length,
-          fixtureFnv: fnv,
-          meanDeltaVsReference,
-          decoderSawOnPage: window.__IC_REFERENCE_DECODER
-            ? { size: window.__IC_REFERENCE_DECODER.size, fnv1a: window.__IC_REFERENCE_DECODER.fnv1a, calls: window.__IC_REFERENCE_DECODER.calls }
-            : null,
-          quadrants: {
-            topLeft: at(40, 40),
-            topRight: canvas.width > 280 ? at(280, 40) : null,
-            bottomLeft: canvas.height > 200 ? at(40, 200) : null,
-            bottomRight: canvas.height > 200 && canvas.width > 280 ? at(280, 200) : null,
-          },
-          probe: probe ? { frames: probe.frames, maxGapMs: probe.maxGapMs } : null,
-        };
-      } catch (err) {
-        if (probe) probe.running = false;
-        return {
-          ok: false,
-          code: err && err.code ? err.code : 'UNKNOWN',
-          message: err instanceof Error ? err.message : String(err),
-          stages,
-          fixtureBytes: bytes.length,
-          fixtureFnv: fnv,
-          decoderSawOnPage: window.__IC_REFERENCE_DECODER ?? null,
-          probe: probe ? { frames: probe.frames, maxGapMs: probe.maxGapMs } : null,
-        };
-      } finally {
-        if (probe) probe.running = false;
-        svc.dispose();
-        delete window.__IC_HEIC2ANY_URL;
-        delete window.__IC_REFERENCE_DECODER;
-      }
-    },
-
-    /**
-     * v2.1.0 — real `createGkzCodecs()` adapter in the browser: fetch/compile
-     * shared WASM on the main thread, import the 0.6.1 wasm-bindgen glue in the
-     * WorkerPool, and encode PNG + JPEG through `codec-worker`.
-     */
-    async gkzAdapterWorkerProbe({ fixtureBase64 }) {
-      const { createGkzCodecs } = await import('/dist/codecs/gkzlabs.js');
-      const gkz = await createGkzCodecs({avif: false, png: true, jpeg: true});
-      const svc = new ImageCompression();
-      try {
-        const file = base64ToFile(fixtureBase64, 'big.jpg');
-        const out = {};
-        for (const [format, magic] of [
-          ['image/png', [0x89, 0x50, 0x4e, 0x47]],
-          ['image/jpeg', [0xff, 0xd8, 0xff]],
-        ]) {
-          const res = await svc.compress(file, {
-            format,
-            quality: 0.6,
-            codecs: gkz.codecs,
-          });
-          const head = new Uint8Array(await res.file.slice(0, 4).arrayBuffer());
-          out[format] = {
-            ok:
-              res.path === 'codec-worker' &&
-              res.mimeType === format &&
-              magic.every((b, i) => head[i] === b),
-            path: res.path,
-            bytes: res.compressedSize,
-            head: [...head],
-          };
-        }
-        return {
-          ok: out['image/png'].ok && out['image/jpeg'].ok,
-          png: out['image/png'],
-          jpeg: out['image/jpeg'],
-        };
-      } catch (err) {
-        return {ok: false, error: err instanceof Error ? err.message : String(err)};
-      } finally {
-        svc.dispose();
-        gkz.dispose();
-      }
     },
 
     /**

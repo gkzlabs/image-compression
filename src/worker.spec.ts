@@ -281,8 +281,8 @@ describe('worker entry: compress()', () => {
   });
 
   it('rejects HEIC it cannot decode instead of returning a broken blob', async () => {
-    // happy-dom has no ImageDecoder, so the native path is unavailable and the
-    // optional heic2any fallback is stubbed out by vitest.config.ts.
+    // happy-dom has no ImageDecoder, so the native path is unavailable and no
+    // HEIC decoder codec is registered in this unit test.
     const heic = new File([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])], 'photo.heic', {
       type: 'image/heic',
     });

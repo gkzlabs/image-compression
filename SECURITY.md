@@ -80,39 +80,30 @@ When using `@gkzlabs/image-compression` in your project:
 This library:
 
 - ✅ **Runs entirely in the browser** — no data is sent to remote servers (unless you implement server-fallback)
-- ✅ **No network requests of its own** — every asset except the optional `heic2any` decoder is bundled
+- ✅ **No network requests of its own** — all core assets are bundled; optional codec packages load their own assets
 - ⚠️ **Uses Web Workers** — subject to browser CSP policies (`worker-src` / `script-src`)
-- ⚠️ **Optional `heic2any` decoder** (declared optional peer dependency) — verify integrity if you install it
+- ⚠️ **Optional codec packages** — the core ships no codec dependencies; verify any `@gkzlabs/image-codecs`, `heic2any` or `libheif-js` package you install separately
 - ⚠️ **Reads EXIF data** — EXIF may contain user location; re-encoding strips it, but the
   original file (e.g. returned by `passThroughUnderBytes`) keeps it
 
 ### HEIC decoding and CSP
 
-HEIC support is layered, and **no `unsafe-eval` is required for any layer** — v1.3.2 removed
-the `eval`-based loader that older versions used for layer 2 (it tripped strict CSPs and
-supply-chain scanners as "dynamic code execution"):
+HEIC support in the core is layered and codec-agnostic:
 
-1. **Native `ImageDecoder`** (Safari on macOS 11+ / iOS 16.4+, Chrome on macOS / Win 11 /
-   Android 12+) — no extra loading at all, no CSP impact. Tried first.
-2. **`window.__IC_HEIC2ANY_URL` hatch** — a runtime dynamic `import()` of the URL you provide
-   (`src/heic.ts`). The specifier is a variable, so no bundler rewrites it: it works in
-   Angular CLI's esbuild and in Vite alike. **No JS eval in this library.**
-   ⚠️ The decoder you point it at is another matter: `heic2any@0.0.4` ships an Emscripten
-   WASM glue that calls `new Function()` three times, so a page using *that* decoder needs
-   `script-src 'wasm-unsafe-eval' 'unsafe-eval'`. Measured, not assumed: the demo at
-   compress.gkz.info failed to decode HEIC under a CSP without `'unsafe-eval'` and
-   produced exactly `new Function (<anonymous>)` as the violation, then decoded normally
-   once the directive was added. Any decoder that avoids `new Function` needs only
-   `'wasm-unsafe-eval'`.
-3. **Bare `import('heic2any')`** — plain dynamic import for Node / Vite / Webpack 5 consumers.
-   No eval in this library; the module is fetched by the bundler. The same caveat as (2)
-   applies to the decoder itself.
+1. **Native `ImageDecoder`** (browsers that report `ImageDecoder.isTypeSupported('image/heic') === true`)
+   — no extra loading, no WASM, no CSP impact. This is the only HEIC decode path built into the core.
+2. **Optional decoder codecs** — register an `ImageDecoderCodec` through `CompressionOptions.codecs`.
+   The optional `@gkzlabs/image-codecs/image-compression` adapter provides HEIC decoders backed by
+   `libheif-js` or `heic2any`; those packages are separate optional peers and are loaded only when
+   selected.
+3. **Server fallback / pre-decode** — when no client decoder is available, the cascade falls back to
+   `server-fallback` (or `HEIC_UNSUPPORTED` for a forced path). Applications can also pre-decode HEIC
+   to JPEG/PNG before calling `compress()`.
 
-If your CSP forbids WebAssembly (`'wasm-unsafe-eval'`):
-
-- rely on the native `ImageDecoder` path (covers iOS/macOS Safari and recent Chromium), and/or
-- pre-decode HEIC yourself (decode to JPEG/PNG before calling `compress()`), and/or
-- simply do not set `__IC_HEIC2ANY_URL` — the library then skips layer 2 entirely.
+The core itself never uses `eval` or `new Function` and needs neither `'wasm-unsafe-eval'` nor
+`'unsafe-eval'`. Optional decoder packages control their own CSP requirements — for example
+`libheif-js` needs `'wasm-unsafe-eval'`, and `heic2any@0.0.4` also calls `new Function`
+(`'unsafe-eval'`). See the codec package's documentation before enabling a decoder under a strict CSP.
 
 ### Untrusted input — decompression bombs (v1.5.0)
 
@@ -132,10 +123,7 @@ await svc.compress(file, { maxPixels: 40_000_000 }); // ≈ 40 MP → FILE_TOO_L
   keep a byte-size limit for those as well.
 - Default: no limit (existing callers are unaffected).
 
-The optional HEIC decoder is time-bounded too: a `__IC_HEIC2ANY_URL` whose host never answers, or
-a decoder that never settles, is abandoned after **10 s** (override with
-`globalThis.__IC_HEIC_DECODER_TIMEOUT_MS`) and the cascade moves on — a black-holed decoder can no
-longer hang `compress()`.
+Optional decoder packages are responsible for bounding their own load/decode work and should reject cleanly so the cascade can continue.
 
 ### Worker loading
 

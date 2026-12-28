@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-28
+
+> **Major release — codec-agnostic core.** Removes the first-party `@gkzlabs/image-codecs`
+> adapter and the built-in `heic2any` fallback. Install optional codec packages separately.
+
+### Removed
+
+- **First-party adapter subpath `@gkzlabs/image-compression/codecs/gkzlabs`** and `createGkzCodecs()` / `GkzCodecsOptions` / `GkzCodecs` exports. The optional peer `@gkzlabs/image-codecs` is gone.
+- **Built-in `heic2any` HEIC fallback** — removed `src/heic.ts` URL hatch (`window.__IC_HEIC2ANY_URL`), global/bare `heic2any` loading, worker fallback, internal `__heic2anyUrl`, optional peer `heic2any`, and `test:heic2any`.
+- **`tryDecodeHEICLazy()`** public export (including native-only alias) and its `bitmapToJpegBlob()` helper.
+- **`package.json` `peerDependencies` / `peerDependenciesMeta`** for codec packages; core now has no optional peers.
+
+### Changed
+
+- HEIC decode in the core is native `ImageDecoder` only; browsers without native HEIC must register an `ImageDecoderCodec` (or use server/pre-decode fallback). `HEIC_UNSUPPORTED` now means no native `ImageDecoder` and no registered decoder codec.
+- `HEIC` worker error message points to registering a decoder codec.
+- Core bundle has no codec-specific dynamic imports; size updated (see release notes).
+- `WorkerCodecDescriptor` remains the generic extension contract; comments and registry helpers are codec-package agnostic.
+
+### Migration from 2.x
+
+| Removed in 3.0.0 | Replacement |
+|---|---|
+| `@gkzlabs/image-compression/codecs/gkzlabs` / `createGkzCodecs()` | `@gkzlabs/image-codecs/image-compression` → `createCompressionCodecs()` (install `@gkzlabs/image-codecs@^1.1.0`) |
+| `heic2any` built-in fallback / `window.__IC_HEIC2ANY_URL` | `createCompressionCodecs({ heic: { engine: 'heic2any', loader: loadHeic2Any } })` or a custom `ImageDecoderCodec` |
+| `tryDecodeHEICLazy()` | `compress()` with a registered decoder codec, or decode with the native `ImageDecoder` yourself |
+| `GkzCodecsOptions` / `GkzCodecs` types | `CompressionCodecsOptions` / `CompressionCodecsBundle` from `@gkzlabs/image-codecs/image-compression` |
+
+### Tests
+
+- Unit/browser/worker/matrix gates updated for native-only HEIC; codec adapter tests moved to `@gkzlabs/image-codecs`.
+- SSR Node import, generic custom decoder codec, and clean-install boundary tests (core installs no codec packages).
+
 ## [2.1.0] - 2026-12-26
 
 ### Added

@@ -5,9 +5,8 @@
  *     `executeCanvasMainPath`). These cases drive the real worker entry over RPC
  *     and measure EDGE ENERGY on the encoded output, so "sharpening happened"
  *     is a pixel fact rather than a flag check.
- *  2. HEIC decoding now runs inside the Worker (native ImageDecoder → forwarded
- *     `__IC_HEIC2ANY_URL` module → bare specifier), fed by the REAL fixture
- *     `test/fixtures/sample.heic` and compared against the ImageIO ground truth.
+ *  2. HEIC decoding in the Worker uses the native `ImageDecoder` path only;
+ *     browsers without native HEIC support need a registered decoder codec.
  *
  * Same harness as `worker.spec.ts`: import `./worker` for real (which wires
  * `self.onmessage`), capture `postMessage`, then call it like the RPC layer does.
@@ -52,7 +51,6 @@ beforeEach(() => {
 
 afterEach(() => {
   (globalThis as { postMessage?: unknown }).postMessage = originalPostMessage;
-  delete (globalThis as { heic2any?: unknown }).heic2any;
   delete (globalThis as { ImageDecoder?: unknown }).ImageDecoder;
 });
 
@@ -295,58 +293,19 @@ describe('worker entry: sharpen runs in the Worker (v1.3.3)', () => {
   });
 });
 
-describe('worker entry: HEIC decoding happens IN the Worker (v1.3.3)', () => {
-  it('decodes the real .heic via the pre-installed decoder and keeps the pixels', async () => {
-    const seen: { size: number; type: string }[] = [];
-    (globalThis as { heic2any?: unknown }).heic2any = async ({
-      blob,
-      toType = 'image/jpeg',
-    }: {
-      blob: Blob;
-      toType: string;
-    }) => {
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      seen.push({ size: bytes.length, type: blob.type });
-      const img = await loadImage(readFileSync(fixturePath('sample.reference.png')));
-      const canvas = new OffscreenCanvas(img.width, img.height);
-      const ctx = canvas.getContext('2d');
-      ctx?.drawImage(img as unknown as never, 0, 0);
-      return canvas.convertToBlob({ type: toType, quality: 0.95 });
-    };
-
-    const file = new File([heicBytes], 'IMG_7777.HEIC', { type: 'image/heic' });
-    const { ok, result, error } = await callWorker<CompressResult>('compress', [
-      file,
-      { maxWidthOrHeight: 320, quality: 0.9, format: 'image/jpeg', __path: 'webcodecs-worker' },
-      undefined,
-    ]);
-
-    expect(ok, error).toBe(true);
-    expect(seen).toHaveLength(1);
-    expect(seen[0].size).toBe(heicBytes.length);
-    expect(seen[0].type).toBe('image/heic');
-
-    const px = await quadrantPixels(result!.blob);
-    expect(px.width).toBe(320);
-    expect(px.height).toBe(240);
-    expect(px.at(40, 40)[0]).toBeGreaterThan(180); // red
-    expect(px.at(280, 40)[1]).toBeGreaterThan(180); // green
-    expect(px.at(40, 200)[2]).toBeGreaterThan(180); // blue
-    expect(px.at(280, 200)[0]).toBeGreaterThan(180); // yellow (R)
-  });
-
+describe('worker entry: HEIC decoding uses native ImageDecoder only', () => {
   it('fails with an actionable error when nothing can decode HEIC', async () => {
     (globalThis as { ImageDecoder?: unknown }).ImageDecoder = undefined;
     const file = new File([heicBytes], 'IMG_8888.HEIC', { type: 'image/heic' });
 
     const { ok, error } = await callWorker<CompressResult>('compress', [
       file,
-      { format: 'image/jpeg', __heic2anyUrl: '/definitely-missing-decoder.mjs' },
+      { format: 'image/jpeg' },
       undefined,
     ]);
 
     expect(ok).toBe(false);
     expect(error).toMatch(/HEIC not supported/);
-    expect(error).toMatch(/__IC_HEIC2ANY_URL/);
+    expect(error).toMatch(/decoder codec/);
   });
 });

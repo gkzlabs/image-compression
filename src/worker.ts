@@ -34,7 +34,7 @@ const loadedCodecs = new Map<string, Promise<CodecGlue>>();
 /**
  * Load + initialize a codec glue module inside this Worker (cached by id).
  * - v0.6.2+ style: glue exports `init()` → pass shared Module/wasmUrl.
- * - @gkzlabs/image-codecs@0.6.1 descriptor (has `signature`): glue is the
+ * - Descriptor with legacy `signature` metadata: glue is the
  *   wasm-bindgen module whose `default()` takes `{module_or_path}`.
  * - Auto-init glue modules (no `init`/`signature`): just import and call
  *   `entryExport` — the codec loads its own WASM.
@@ -212,9 +212,9 @@ const api: ImageWorkerApi = {
         emit('resizing', 50);
       } else if (isHEIC) {
         emit('decoding', 20);
-        const heicBitmap = await decodeHeicBitmap(file, options.__heic2anyUrl, actualColorSpace);
+        const heicBitmap = await decodeHeicBitmap(file, actualColorSpace);
         if (!heicBitmap) {
-          throw new Error('HEIC not supported (__IC_HEIC2ANY_URL)');
+          throw new Error('HEIC not supported (no native ImageDecoder; register a HEIC decoder codec)');
         }
         bitmap = heicBitmap;
         width = heicBitmap.width;

@@ -68,33 +68,16 @@ authoritative detection logic.
 
 ## HEIC Decode Support
 
-| Format | Native (ImageDecoder) | WASM (heic2any, optional) | None |
-|---|---|---|---|
-| `.heic` / `.heif` | Chrome 94+ on macOS 11+ / Win 11 / Android 12+ | All browsers (when bundled) | Pass through as-is |
+| Path | Availability | Notes |
+|---|---|---|
+| Native `ImageDecoder` | Browsers where `ImageDecoder.isTypeSupported('image/heic')` is true (Chrome 94+ on macOS 11+ / Win 11 / Android 12+, Safari with ImageDecoder) | Built into the core — no dependency, no WASM, no extra CSP |
+| Optional decoder codec | Any browser after installing a codec package and registering an `ImageDecoderCodec` | e.g. `@gkzlabs/image-codecs/image-compression` with `libheif-js` or `heic2any`; native-first by default |
+| Server fallback / pre-decode | Any browser | Cascade returns the original file; or decode HEIC before calling `compress()` |
 
-`heic2any` is an **optional peer dependency**: `npm install` will not force it on
-you, and Vite/Webpack resolve (and lazily split) the library's `import('heic2any')`
-for you. Nothing is bundled by the library itself.
-
-> **Contributors: keep this declaration.** It is load-bearing, not metadata. Vite/Rollup
-> only tolerate the unresolved bare specifier because the library declares it as an
-> optional peer; delete the declaration and every Vite consumer's build fails with
-> `Rollup failed to resolve import "heic2any"` — even for apps that never decode HEIC.
-
-Two supported ways to get HEIC decoding where the browser has no native `ImageDecoder`:
-
-```bash
-# 1. Bare-specifier path (default): the optional peer dependency — npm installs
-#    it, and your bundler resolves `import('heic2any')` to its own lazy chunk.
-npm install heic2any
-```
-
-```js
-// 2. URL hatch: serve any module whose default export is a decoder and point the
-//    library at it before the first compress() call (no eval, no bundler setup —
-//    this is the path that works inside Angular CLI builds too).
-window.__IC_HEIC2ANY_URL = new URL('heic2any.js', document.baseURI).href;
-```
+The core has **no HEIC dependency** and no `__IC_HEIC2ANY_URL` global. Browsers without native HEIC
+need an `ImageDecoderCodec` (the optional adapter package provides `libheif-js` / `heic2any` engines
+and skips them automatically when native HEIC is available). Decoder packages own their CSP
+requirements (`libheif-js`: `'wasm-unsafe-eval'`; `heic2any`: `'wasm-unsafe-eval'` + `'unsafe-eval'`).
 
 ## Known Browser Quirks
 
@@ -138,7 +121,6 @@ advertising them — on WebKit the `<picture>` set contains AVIF but never WebP.
 npm run test:browser   # Chromium (Puppeteer): cascade paths, worker evidence, HEIC, sharpen
 npm run test:worker    # Chromium: worker thread evidence + pixel assertions
 npm run test:matrix    # Firefox + WebKit (Playwright) — same smoke page + harness
-npm run test:heic2any  # real heic2any bundle in Chrome (nightly CI; needs test/vendor/)
 ```
 
 The library has **262 unit tests** across 27 spec files (all `.spec.ts`), plus two
